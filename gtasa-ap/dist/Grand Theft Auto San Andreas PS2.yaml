@@ -344,7 +344,7 @@ Grand Theft Auto San Andreas PS2:
 
   traps:
     # Which traps can be in the game.
-    ['Flat Tires Trap', 'Sandstorm Trap', 'Slow Motion Trap', 'Wanted Level Trap', 'Earthquake Trap', 'Drunk Trap', 'Riot Trap', 'Burning Car Trap', 'Fast Food Trap', 'Fog Trap', 'Fast Forward Trap', 'Thunderstorm Trap']
+    ['Earthquake Trap', 'Burning Car Trap', 'Fast Food Trap', 'Fog Trap', 'Flat Tires Trap', 'Slow Motion Trap', 'Drunk Trap', 'Wanted Level Trap', 'Sandstorm Trap', 'Thunderstorm Trap', 'Fast Forward Trap', 'Riot Trap']
 
   ###################
   # Random Vehicles #

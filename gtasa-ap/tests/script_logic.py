@@ -136,9 +136,9 @@ class Machine:
             answer = False
         return answer != o.negated
 
-    def run(self, part, i, local, here=None, rounds=1, straight=False, returns=False, waits=-1):
+    def run(self, part, i, local, here=None, rounds=1, straight=False, returns=False, waits=-1, moved=False):
         """Goes on until the script has begun `rounds` more rounds or ends. straight: only up to the first jump. returns: until it
-        comes back. waits: until it waits once more than that."""
+        comes back. waits: until it waits once more than that. moved: until the player is put somewhere."""
         from worlds.gtasa_ps2.patching import scm
         from worlds.gtasa_ps2.patching.missions import CHAR
         stack, steps = [], 0
@@ -204,6 +204,8 @@ class Machine:
                 assert not self.frozen and (keeps or not (self.falling or self.vars.get(CHUTE))), f"moved while he falls: {o}"
                 self.moves.append(to)
                 self.falling = False
+                if moved:
+                    return None
             elif name == "SET_FIXED_CAMERA_POSITION":
                 self.moves.append(name)
             elif name == "ANDOR":
@@ -344,7 +346,7 @@ def moves(game, order, after) -> None:
         game.run(*game.markers, {}, None, 2)
         assert game.launched == story.mission_of(played) and not game.moves and not game.falling, (slot, game.moves)
         if played != 36:            # that one may go straight on to its race
-            game.run(game.script.missions[game.launched], 0, {}, waits=3)
+            game.run(game.script.missions[game.launched], 0, {}, waits=3, moved=True)
             assert game.moves and close(game.moves[0], story.spot(played).where), (slot, played, game.moves)
     game.vars, game.falling, game.frozen, game.chute, game.weapon, game.z = before, False, False, 0, 0, 0.0
 

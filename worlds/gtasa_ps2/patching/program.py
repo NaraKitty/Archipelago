@@ -175,6 +175,9 @@ def addon_edits(symbols: Mapping[str, int], addon: Addon) -> List[Edit]:
               Edit(0x4F3508, 0x2463B2F0, 0x9064B2F0, "given"),          # lbu a0, -0x4d10(v1)
               Edit(0x4F350C, 0x00621821, 0x34840001, "given"),          # ori a0, a0, 1
               Edit(0x4F3510, 0xA0640000, 0xA064B2F0, "given")]          # sb a0, -0x4d10(v1)
+    # After a load the game takes the colours of the gangs' territories off the map just when the gang wars are on, a slip of the
+    # original: they stay away until the next gang war or death. The map itself looks whether the wars are on
+    edits += [Edit(0x3C6E14, 0x938416B4, 0x0000202D, "territories on the map")]         # move a0, zero
     # colours for the items in our messages: letters between two ~ that are no code of the game
     edits += [Edit(0x64D400 + 4 * (ord(letter) - 0x3C), 0x2A8518, symbols["kind_hook"], "kinds of items") for letter in "]^_`"]
     if addon.widescreen:

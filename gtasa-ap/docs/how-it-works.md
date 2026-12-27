@@ -96,3 +96,7 @@ thread to the passed part. The autosave stops the game for a moment after each m
 
 A game that is saved in a car remembers "sits in a car" without the car, and crashes when it is loaded. The add-on takes that mark
 away while it writes. In boats, trains and aircraft it waits until the player has got out.
+
+The original takes the colours of the gangs' territories off the map after every load, just when the gang wars are on: the call at
+0x3C6E18 gets the opposite of what it should get. They would stay away until the next gang war, death or mission, so `program.py`
+changes that one instruction. The map itself still shows them only while the gang wars are on.
