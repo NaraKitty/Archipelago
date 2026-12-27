@@ -274,20 +274,6 @@ def street_pickups(script: scm.Script, rng: Random) -> None:
         o.code, o.args = scm.CODE[name], [model, kind, *([ammo] if ammo else []), *where, handle]
 
 
-def horseshoes_anywhere(script: scm.Script, rng: Random) -> None:
-    """The horseshoes and the pickups on the streets share all their places."""
-    shoes = [o for o in script.missions[0] if o.name == "CREATE_HORSESHOE_PICKUP"]
-    if len(shoes) != len(catalogue.HORSESHOES):
-        raise ValueError("the horseshoes are not what they should be")
-    street = [o for o in _street(script) if not _stays(o)]
-    places = [list(o.args[0:3]) for o in shoes] + [list(o.args[-4:-1]) for o in street]
-    rng.shuffle(places)
-    for o, where in zip(shoes, places):
-        o.args[0:3] = where
-    for o, where in zip(street, places[len(shoes):]):
-        o.args[-4:-1] = where
-
-
 # ---------------------------------------------------------------- voices and texts
 class NewText(NamedTuple):
     """A subtitle that has to be copied into the text table of another mission."""

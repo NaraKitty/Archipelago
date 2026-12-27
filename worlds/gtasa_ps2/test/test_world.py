@@ -13,6 +13,7 @@ from worlds.AutoWorld import call_all
 
 from .. import catalogue, names, patchfile, story
 from ..options import PATCH_CHOICES, PATCH_TOGGLES, Goal, option_groups
+from ..patching import program
 from ..patching.build import Settings
 from ..world import CHECK_OPTIONS, LOGIC_OPTIONS, PASSED, VICTORY
 
@@ -53,7 +54,7 @@ class TestDefault(GtaSaTestBase):
     def test_ids_never_change(self):
         """Seeds that are being played depend on these numbers. New ones may only be added."""
         facts = json.dumps([sorted(names.ITEM_IDS.items()), sorted(names.LOCATION_IDS.items())])
-        self.assertEqual(hashlib.sha256(facts.encode()).hexdigest()[:16], "7a8ec5471a4d391c")    # version 0.3.0
+        self.assertEqual(hashlib.sha256(facts.encode()).hexdigest()[:16], "43d2c3f26ee74d44")    # version 0.4.0
 
     def test_groups_cover_everything(self):
         spots = set().union(*(g for n, g in self.world.location_name_groups.items() if n != "Everywhere"))
@@ -219,6 +220,54 @@ class TestStashWeaponsOff(GtaSaTestBase):
         self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.REWARDS])
 
 
+class TestCollectibles(GtaSaTestBase):
+    def test_everyone_is_an_item(self):
+        for collectible in catalogue.COLLECTIBLES:
+            places = {c.name for c in catalogue.CHECKS if c.category == collectible.category}
+            self.assertEqual((self.pool()[collectible.item], self.here(collectible.category)), (collectible.count, places))
+            self.assertEqual(len(places), collectible.count)
+
+    def test_only_received_ones_open_a_milestone(self):
+        for collectible in catalogue.COLLECTIBLES:
+            milestones = [c for c in catalogue.CHECKS if c.collects == collectible.item]
+            self.assertEqual([c.amount for c in milestones], list(range(10, collectible.count + 1, 10)))
+            for i in range(collectible.count + 1):
+                self.assertEqual([c.name for c in milestones if c.amount <= i], [c.name for c in milestones if self.can_reach_location(c.name)])
+                self.collect(self.world.create_item(collectible.item))
+
+    def test_places_are_open_from_the_start(self):
+        for collectible in catalogue.COLLECTIBLES:
+            for name in self.here(collectible.category):
+                self.assertTrue(self.can_reach_location(name))
+
+    def test_the_patcher_knows(self):
+        self.assertEqual(patchfile.make_choices(self.world).collectible_items, [c.category for c in catalogue.COLLECTIBLES])
+        self.assertEqual(len(program.NOT_COUNTED), len(catalogue.COLLECTIBLES))
+
+
+class TestCollectiblesOff(GtaSaTestBase):
+    options = {CHECK_OPTIONS[c.category]: False for c in catalogue.COLLECTIBLES}
+
+    def test_as_in_the_original(self):
+        """They count when they are picked up, so a milestone needs nothing."""
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.COLLECTIBLES])
+        for collectible in catalogue.COLLECTIBLES:
+            self.assertFalse(self.here(collectible.category))
+            for check in catalogue.CHECKS:
+                if check.collects == collectible.item:
+                    self.assertTrue(self.can_reach_location(check.name))
+        self.assertEqual(patchfile.make_choices(self.world).collectible_items, [])
+
+
+class TestCollectiblesWithoutMilestones(GtaSaTestBase):
+    options = {"collection_milestone_checks": False}
+
+    def test_nobody_waits_for_them(self):
+        for collectible in catalogue.COLLECTIBLES:
+            self.assertFalse(self.world.create_item(collectible.item).advancement)
+            self.assertEqual(self.pool()[collectible.item], collectible.count)
+
+
 class TestMoney(GtaSaTestBase):
     def test_as_much_as_the_original_pays(self):
         paid = sum(c.reward for c in self.world.checks)
@@ -228,11 +277,11 @@ class TestMoney(GtaSaTestBase):
 
     def test_nobody_is_paid_twice(self):
         self.assertEqual(set(self.world.paid_categories),
-                         {catalogue.STORY, catalogue.SNAPSHOT, catalogue.HORSESHOE, catalogue.OYSTER, catalogue.STUNT})
+                         {catalogue.STORY, catalogue.SNAPSHOT, catalogue.HORSESHOE, catalogue.OYSTER, catalogue.STUNT, catalogue.COLLECTION})
 
 
 class TestMoneyWithoutOysters(GtaSaTestBase):
-    options = {"oyster_checks": False}
+    options = {"randomize_oysters": False}
 
     def test_oysters_still_pay(self):
         """What is no check keeps its own money."""
@@ -245,6 +294,25 @@ class TestMoneyOff(GtaSaTestBase):
     def test_no_money(self):
         self.assertEqual(self.world.paid_categories, [])
         self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.CASH])
+
+
+class TestNoRoomForMoney(GtaSaTestBase):
+    options = {**EVERY_CHECK_OFF, "collection_milestone_checks": 1, "mission_gates": "in_order", "starting_missions": 1,
+               "spare_progressive_missions": 30}
+
+    def test_the_game_pays(self):
+        """Money that is no item has to come from the game itself."""
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.CASH])
+        self.assertEqual(self.world.paid_categories, [])
+
+
+class TestExcludedPlaces(GtaSaTestBase):
+    options = {**EVERY_CHECK_OFF, "randomize_gang_tags": 1, "collection_milestone_checks": 1, "mission_gates": "in_order",
+               "starting_missions": 1, "spare_progressive_missions": 30, "exclude_locations": ["80 Gang Tags", "90 Gang Tags", "100 Gang Tags"]}
+
+    def test_there_is_junk_for_them(self):
+        """Hardly anything but collectibles and gates in the pool, and neither of them may lie at such a place."""
+        self.assertGreaterEqual(sum(not i.advancement and not i.useful for i in self.multiworld.itempool), 3)
 
 
 class TestEachCategory(GtaSaTestBase):
@@ -273,7 +341,8 @@ class TestThingsThatOpenLater(GtaSaTestBase):
 
     def test_the_rest_is_open(self):
         closed = {n for n in self.here() if not self.can_reach_location(n)}
-        self.assertEqual({catalogue.CHECK_BY_NAME[n].category for n in closed}, {catalogue.STORY, catalogue.STASH, catalogue.TERRITORY, catalogue.GUN_SHOP})
+        self.assertEqual({catalogue.CHECK_BY_NAME[n].category for n in closed}, {catalogue.STORY, catalogue.STASH, catalogue.TERRITORY, catalogue.GUN_SHOP,
+                                                                                 catalogue.COLLECTION})
 
     def test_goods_come_with_the_story(self):
         """Ammu-Nation puts new things on sale after certain markers."""

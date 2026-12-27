@@ -12,7 +12,7 @@ GAME = "Grand Theft Auto San Andreas PS2"
 BASE = 2094600000   # the disc's serial number is SLUS-20946
 
 MONEY, ADD, SET, WEAPON, HEALTH, ARMOUR, WANTED, CLEAN, WEATHER, CAR, SLOW, FAST, KILL, SHAKE, FIRE, RIOT, DRUNK, SKILL, TYRES, JETPACK = range(1, 21)
-UPGRADE = 24
+UPGRADE, COLLECT = 24, 25
 DRESS = 32      # + part of the body
 # What happens at one moment only: a save that is behind does not get these a second time.
 MOMENTS = {WANTED, CLEAN, WEATHER, CAR, SLOW, FAST, SHAKE, FIRE, RIOT, DRUNK, TYRES, JETPACK}
@@ -28,8 +28,9 @@ class ItemData(NamedTuple):
     weight: int = 0     # how often it fills a free place
 
 
-GATES, REWARDS, CASH, WEAPONS, HELP, FOOD, CLOTHES, SKILLS, VEHICLES, TRAPS, UPGRADES = (
-    "Mission Progress", "Stash Weapons", "Money", "Weapons", "Supplies", "Food", "Clothes", "Skills", "Vehicles", "Traps", "Upgrades")
+GATES, REWARDS, CASH, WEAPONS, HELP, FOOD, CLOTHES, SKILLS, VEHICLES, TRAPS, UPGRADES, COLLECTIBLES = (
+    "Mission Progress", "Stash Weapons", "Money", "Weapons", "Supplies", "Food", "Clothes", "Skills", "Vehicles", "Traps", "Upgrades",
+    "Collectibles")
 
 PROGRESSIVE = "Progressive Mission"
 CONTACT_ITEMS: Dict[str, str] = {c.key: f"Progressive {catalogue.contact_name(c.key)}" for c in story.CONTACTS}
@@ -84,6 +85,11 @@ for _i, (_name, _kind, _value, _extra) in enumerate((
 UPGRADE_ITEMS: Tuple[str, ...] = tuple(f"Upgrade: {name}" for name, _ in catalogue.UPGRADES)
 UPGRADE_CHECKS = {check for _, check in catalogue.UPGRADES}
 ITEMS.update({name: ItemData(350 + i, UPGRADES, UPGRADE, i) for i, name in enumerate(UPGRADE_ITEMS)})
+# the collectibles themselves; the game counts them up to `extra`
+COLLECTIBLE: Dict[str, catalogue.Collectible] = {c.item: c for c in catalogue.COLLECTIBLES}
+ITEMS.update({c.item: ItemData(380 + i, COLLECTIBLES, COLLECT, i, c.count) for i, c in enumerate(catalogue.COLLECTIBLES)})
+# These bring more than the weapons of their stash: respect and better guns for the Families, luck, lung capacity and girlfriends
+HELPFUL = {"Gang Tag", "Horseshoe", "Oyster"}
 
 ITEM_IDS: Dict[str, int] = {name: BASE + d.code for name, d in ITEMS.items()}
 ITEM_NAMES: Dict[int, str] = {code: name for name, code in ITEM_IDS.items()}

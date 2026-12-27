@@ -519,6 +519,8 @@ class Check(NamedTuple):
     story: int = 0              # another one, but only if side content opens with the story
     price: int = 0
     reward: int = 0             # what the original pays for it once
+    collects: str = ""          # it takes `amount` of this collectible
+    amount: int = 0
 
 
 def contact_name(key: str) -> str:
@@ -554,6 +556,20 @@ WITH_STORY: Tuple[Tuple[str, int], ...] = (
         "Rockshore West", "Prickle Pine", "Whitewood Estates", "Redsands West", "Pirates in Men's Pants", "The Camel's Toe",
         "Old Venturas Strip", "The Clown's Pocket", "Creek")),
     ("Quarry", 85), (f"{DIDIER}:", 92))
+
+
+class Collectible(NamedTuple):
+    """What is counted, "3 of 50". Each one is an item, and only the received ones count: its place just sends a check."""
+    item: str
+    category: str       # the checks at the places
+    count: int
+    counter: int        # the number that the game counts them with, like `variable` of a check
+    prize: int = 0      # what the original pays for all of them
+
+
+COLLECTIBLES: Tuple[Collectible, ...] = (
+    Collectible("Gang Tag", TAG_CHECK, len(TAGS), 801), Collectible("Snapshot", SNAPSHOT, len(SNAPSHOTS), STAT + 231, 100000),
+    Collectible("Horseshoe", HORSESHOE, len(HORSESHOES), STAT + 241, 100000), Collectible("Oyster", OYSTER, len(OYSTERS), STAT + 243, 100000))
 
 
 def opened_after(name: str) -> int:
@@ -623,11 +639,12 @@ def _make() -> List[Check]:
     named("Snapshot", 910, SNAPSHOT, SNAPSHOTS, lambda i, row: dict(places=(row[:3],), reward=100))
     named("Horseshoe", 1000, HORSESHOE, HORSESHOES, lambda i, row: dict(places=(row[:3],), reward=100))
     named("Oyster", 1100, OYSTER, OYSTERS, lambda i, row: dict(places=(row[:3],), reward=100))
-    for what, first, variable, step, count in (("Gang Tags", 1200, 801, 10, 10), ("Snapshots", 1210, STAT + 231, 10, 5),
-                                               ("Horseshoes", 1220, STAT + 241, 10, 5), ("Oysters", 1230, STAT + 243, 10, 5),
-                                               ("Stunt Jumps", 1240, STAT + 145, 10, 7)):
-        for i in range(1, count + 1):
-            add(Check(first + i, f"{step * i} {what}", COLLECTION, 0, first + i, variable, step * i))
+    for first, thing in zip((1200, 1210, 1220, 1230), COLLECTIBLES):
+        for i in range(1, thing.count // 10 + 1):
+            add(Check(first + i, f"{10 * i} {thing.item}s", COLLECTION, 0, first + i, thing.counter, 10 * i,
+                      reward=thing.prize * (10 * i == thing.count), collects=thing.item, amount=10 * i))
+    for i in range(1, 8):
+        add(Check(1240 + i, f"{10 * i} Stunt Jumps", COLLECTION, 0, 1240 + i, STAT + 145, 10 * i))
     for i, (place, name, model, _, spot) in enumerate(STASHES, 1):
         add(Check(1250 + i, f"{place}: {name}", STASH, story.region_at(*spot[:2]), i, places=(spot,), needs_item=stash_item(place, name)))
     for i, (name, variable, region) in enumerate(GIRLFRIENDS):

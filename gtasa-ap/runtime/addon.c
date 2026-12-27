@@ -181,7 +181,9 @@ static void put_note(void) {
         }
         n = first;
     }
-    for (i = n && box->text[0] == '~' ? 3 : 0; n < BIG_LENGTH && box->text[i]; i++) {
+    if (n && box->text[0] == '~' && box->text[1] != 'w')
+        to[n++] = ' ';
+    for (i = n && box->text[0] == '~' && box->text[1] == 'w' ? 3 : 0; n < BIG_LENGTH && box->text[i]; i++) {
         to[n++] = box->text[i];
         PAD_LOOP;
     }
@@ -866,6 +868,30 @@ static void hand_out(void) {
     }
 }
 
+/* A collectible has come. The game's own counter goes up, and with it everything that hangs on it: rewards, statistics. */
+#define TAG 0       /* the numbers in catalogue.COLLECTIBLES */
+#define HORSESHOE 2
+#define TAGS_SCRIPT VARIABLES[801]                  /* the script gives the rewards by it; saved with the game */
+#define TAGS (*(volatile s32 *)0x0066C540)          /* the game's own copy, for respect and the statistics */
+#define LUCK STATISTICS[233]
+#define MOST_LUCK 1000
+#define PRIZE 100000                                /* what the game pays for all of a kind, but not for the tags */
+
+static void collect(u32 which, s32 most) {
+    volatile s32 *count = which == TAG ? &TAGS_SCRIPT : &STATISTICS[which == 1 ? 231 : which == HORSESHOE ? 241 : 243];
+    if (which > 3 || most <= 0 || *count >= most)
+        return;
+    ++*count;
+    if (which == TAG) {
+        TAGS = *count;
+        return;
+    }
+    if (which == HORSESHOE)
+        LUCK = LUCK + MOST_LUCK / most < MOST_LUCK ? LUCK + MOST_LUCK / most : MOST_LUCK;
+    if (*count == most && !(config.options & OPTION_NO_PRIZE))
+        MONEY += PRIZE;
+}
+
 static void take_item(void) {
     u32 kind = box->item_kind, value = box->item_value, waits = 0;
     if (box->item_put != (u32)own->items + 1 || own->order)
@@ -878,6 +904,8 @@ static void take_item(void) {
         own->riot = TIMER + (s32)value * 1000;
     else if (kind == ITEM_HEALTH || kind == ITEM_ARMOUR || (kind == ITEM_WEAPON && value < GUNS))
         waits = !hold(kind, value, box->item_extra);
+    else if (kind == ITEM_COLLECT)
+        collect(value, (s32)box->item_extra);
     else if (kind)
         order(kind, value, box->item_extra);
     say(box->item_text);

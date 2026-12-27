@@ -74,6 +74,19 @@ III and Vice City worlds, so this page only says what is different here.
 | Shops, clothes, haircuts, tattoos | The game's own list of what was bought. The patch lets it tell bought things from given ones |
 | Girlfriends, territories | A variable of the script and a statistic |
 
+## Gang tags, snapshots, horseshoes and oysters
+
+- They are items too, and the game's own counters stand at the number of received ones. An item adds one (`collect` in `addon.c`),
+  and what the player comes across only leaves its check. Everything that hangs on the counters (statistics, respect, the script
+  that hands out the rewards, the milestone checks) follows without a change of its own.
+- Snapshots, horseshoes and oysters are statistics 231, 241 and 243. In the three functions that pay for them the patch lets the
+  game add 0 instead of 1 and skip the text and the prize (`NOT_COUNTED` in `program.py`). The luck of a horseshoe (statistic 233)
+  and the $100,000 for all of a kind come from the add-on.
+- Gang tags are script variable 801, which is saved. The original counts the sprayed walls in two places: `UpdateNumTagged`
+  (0x4C1B80), which copies variable 801 now, and an instruction in the script `COLLS`, which is taken out. The walls themselves
+  stay sprayed, and the checks and the missions look at them.
+- The script compares each counter with 50 or 100 and not with "at least", so the add-on never counts any further.
+
 ## Shops, vehicles, cutscenes and the radio
 
 - The first purchase of a thing is caught where the original hands it over: the money is taken, the mark for the check is set and

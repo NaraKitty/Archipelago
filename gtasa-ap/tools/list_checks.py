@@ -30,11 +30,13 @@ ABOUT = {
     "SIDE_JOB": "Get this far in the side job.",
     "PROPERTY": "Buy it.",
     "IMPORT": "Bring the vehicle to the ship at the docks of San Fierro. The next list opens when one is full.",
-    "TAG_CHECK": "Spray over the tag. The Johnson house always has a spray can.",
-    "SNAPSHOT": "Take a snapshot of this place: the Archipelago logo turns there. The Johnson house always has a camera.",
-    "HORSESHOE": "Pick up what lies at this place. With Random Horseshoe Places that can be another kind of pickup.",
-    "OYSTER": "Pick it up. Most of them lie at the bottom of the water.",
-    "COLLECTION": "Find this many of them.",
+    "TAG_CHECK": "Spray over the tag. It sends what this place holds; your own gang tags are items. The Johnson house always has a spray can.",
+    "SNAPSHOT": "Take a snapshot of this place: the Archipelago logo turns there. It sends what this place holds; your own snapshots"
+                " are items. The Johnson house always has a camera.",
+    "HORSESHOE": "Pick it up. It sends what this place holds; your own horseshoes are items.",
+    "OYSTER": "Pick it up. It sends what this place holds; your own oysters are items. Most of them lie at the bottom of the water.",
+    "COLLECTION": "Have this many of them. With Randomize Gang Tags, Randomize Snapshots, Randomize Horseshoes and Randomize Oysters, the ones"
+                  " you receive count.",
     "STUNT": "Land the jump.",
     "STASH": "Pick up what appears there, once. With Randomize Stash Weapons it appears when you receive its item.",
     "STREET_WEAPON": "Pick up what lies at this place, once.",
@@ -57,6 +59,7 @@ KINDS = {
     "Vehicles": "Puts the vehicle on the road beside you",
     "Traps": "Work at once",
     "Upgrades": "What a side job gives for good in the original",
+    "Collectibles": "One more of them. Only the ones you receive count, see Randomize Gang Tags and the settings after it",
 }
 
 

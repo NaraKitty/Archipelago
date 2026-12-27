@@ -133,7 +133,7 @@ class PropertyPrices(Range):
 
 
 class RandomizeStashWeapons(DefaultOnToggle):
-    """The weapons that wait for who has found all gang tags, snapshots and horseshoes become items: in the Johnson house, the
+    """The weapons that wait for who has all gang tags, snapshots or horseshoes become items: in the Johnson house, the
     garage in Doherty and in front of the Four Dragons Casino. Each one appears once you receive its item, and picking it up
     for the first time is a check. (12 checks)
 
@@ -167,28 +167,43 @@ class PropertyChecks(DefaultOnToggle):
     display_name = "Property Checks"
 
 
-class GangTagChecks(DefaultOnToggle):
-    """Every gang tag in Los Santos is a check when you spray over it. (100 checks)"""
-    display_name = "Gang Tag Checks"
+class RandomizeGangTags(DefaultOnToggle):
+    """The gang tags are in the item pool, so you or anybody else can find and send them. Spraying over one in Los Santos
+    sends what is hidden at that place, and only the tags you receive count. (100 checks, 100 items)
+
+    Off: gang tags are as in the original game, and no checks."""
+    display_name = "Randomize Gang Tags"
 
 
-class SnapshotChecks(DefaultOnToggle):
-    """Every snapshot in San Fierro is a check when you take it: photograph the Archipelago logo that turns there. (50 checks)"""
-    display_name = "Snapshot Checks"
+class RandomizeSnapshots(DefaultOnToggle):
+    """The snapshots are in the item pool, so you or anybody else can find and send them. Photographing the Archipelago logo
+    that turns at a snapshot's place in San Fierro sends what is hidden there, and only the snapshots you receive count.
+    (50 checks, 50 items)
+
+    Off: snapshots are as in the original game, and no checks."""
+    display_name = "Randomize Snapshots"
 
 
-class HorseshoeChecks(DefaultOnToggle):
-    """Every horseshoe in Las Venturas is a check. (50 checks)"""
-    display_name = "Horseshoe Checks"
+class RandomizeHorseshoes(DefaultOnToggle):
+    """The horseshoes are in the item pool, so you or anybody else can find and send them. Picking one up in Las Venturas
+    sends what is hidden at that place, and only the horseshoes you receive count. (50 checks, 50 items)
+
+    Off: horseshoes are as in the original game, and no checks."""
+    display_name = "Randomize Horseshoes"
 
 
-class OysterChecks(DefaultOnToggle):
-    """Every oyster in the waters of San Andreas is a check. (50 checks)"""
-    display_name = "Oyster Checks"
+class RandomizeOysters(DefaultOnToggle):
+    """The oysters are in the item pool, so you or anybody else can find and send them. Picking one up in the waters of San
+    Andreas sends what is hidden at that place, and only the oysters you receive count. (50 checks, 50 items)
+
+    Off: oysters are as in the original game, and no checks."""
+    display_name = "Randomize Oysters"
 
 
 class CollectionMilestoneChecks(DefaultOnToggle):
-    """Every tenth gang tag, snapshot, horseshoe, oyster and unique stunt is a check. (32 checks)"""
+    """Having 10, 20, 30 and so on up to all of the gang tags, snapshots, horseshoes, oysters and unique stunts is a check.
+    With Randomize Gang Tags, Randomize Snapshots, Randomize Horseshoes and Randomize Oysters, the ones you receive count.
+    (32 checks)"""
     display_name = "Collection Milestone Checks"
 
 
@@ -388,21 +403,26 @@ class WeaponChoice(Choice):
 class MissionWeapons(WeaponChoice):
     """The weapons of enemies and friends in missions.
 
-    guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard."""
+    guns: everybody has a random gun, and in some missions one of them has a rocket launcher, a flamethrower or a
+    minigun.
+    anything: melee weapons, grenades and Molotovs are possible too, which is hard."""
     display_name = "Mission Weapons"
 
 
 class GangWeapons(WeaponChoice):
     """The weapons of the gangs in the streets.
 
-    guns: a random gun or bat for each gang. anything: also grenades, rockets and fire, which is hard."""
+    guns: each gang has a random gun.
+    anything: melee weapons and Molotovs are possible too, which is hard."""
     display_name = "Gang Weapons"
 
 
 class PoliceWeapons(WeaponChoice):
     """The weapons of the police, the FBI and the army.
 
-    guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard."""
+    guns: everybody has a random gun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers, rocket launchers and miniguns are possible too, which
+    is hard."""
     display_name = "Police Weapons"
     default = 0
 
@@ -422,12 +442,6 @@ class RandomStreetPickups(DefaultOnToggle):
     """The pickups in the state are shuffled: weapons, body armor and bribes trade places. Parachutes, spray cans and the
     camera in Ganton stay."""
     display_name = "Random Street Pickups"
-
-
-class RandomHorseshoePlaces(DefaultOnToggle):
-    """Horseshoes trade places with the pickups that lie around in the state. A check belongs to the place: the pickup you find
-    where horseshoe 7 used to be sends the check "Horseshoe 7"."""
-    display_name = "Random Horseshoe Places"
 
 
 # ---------------------------------------------------------------- looks
@@ -561,10 +575,10 @@ class GtaSaOptions(PerGameCommonOptions):
     export_checks: ExportChecks
     side_job_checks: SideJobChecks
     randomize_job_rewards: RandomizeJobRewards
-    gang_tag_checks: GangTagChecks
-    snapshot_checks: SnapshotChecks
-    horseshoe_checks: HorseshoeChecks
-    oyster_checks: OysterChecks
+    randomize_gang_tags: RandomizeGangTags
+    randomize_snapshots: RandomizeSnapshots
+    randomize_horseshoes: RandomizeHorseshoes
+    randomize_oysters: RandomizeOysters
     collection_milestone_checks: CollectionMilestoneChecks
     stunt_checks: StuntChecks
     street_weapon_checks: StreetWeaponChecks
@@ -598,7 +612,6 @@ class GtaSaOptions(PerGameCommonOptions):
     random_weapon_drops: RandomWeaponDrops
     random_shop_weapons: RandomShopWeapons
     random_street_pickups: RandomStreetPickups
-    random_horseshoe_places: RandomHorseshoePlaces
 
     hud_colours: HudColours
     menu_colours: MenuColours
@@ -620,14 +633,14 @@ option_groups = [
                              SpareProgressiveMissions, StoryLocks, AfterMission, AfterDeath, Autosave]),
     OptionGroup("Checks And Items", [RandomizeMoney, PropertyPrices, RandomizeStashWeapons, SideMissionChecks, RaceChecks,
                                      SchoolChecks, SchoolGoldChecks, PropertyChecks, ExportChecks, SideJobChecks, RandomizeJobRewards,
-                                     GangTagChecks, SnapshotChecks, HorseshoeChecks, OysterChecks,
+                                     RandomizeGangTags, RandomizeSnapshots, RandomizeHorseshoes, RandomizeOysters,
                                      CollectionMilestoneChecks, StuntChecks, StreetWeaponChecks, StreetPickupChecks,
                                      GunShopChecks, RestaurantChecks, ClothingShopChecks, GirlfriendChecks, TerritoryChecks, TrapChance, Traps]),
     OptionGroup("Random Vehicles", [RandomMissionVehicles, RandomSubMissionVehicles, RandomParkedVehicles, RandomTraffic, VehicleColours]),
     OptionGroup("Random Characters And Sound", [PlayerLook, PlayerLookChanges, RandomMissionCharacters, RandomCutsceneCharacters, RandomPedestrians,
                                   RandomPedVoices, RandomVoiceLines, RandomRadioSongs]),
     OptionGroup("Random Weapons And Pickups", [MissionWeapons, GangWeapons, PoliceWeapons, RandomWeaponDrops, RandomShopWeapons,
-                                               RandomStreetPickups, RandomHorseshoePlaces]),
+                                               RandomStreetPickups]),
     OptionGroup("Random Colours And Weather", [HudColours, MenuColours, MarkerColours, PickupColours, StreetLampColours, TrailsColours, RainbowSpeed,
                                  RandomWeather, RiotWeather, RandomTimecycle, RandomRadarIcons,
                                  RandomCheats, Widescreen]),
@@ -640,7 +653,7 @@ PATCH_TOGGLES = {
     "random_ped_voices": "ped_voices", "random_voice_lines": "voice_lines", "random_radio_songs": "radio_songs",
     "random_weapon_drops": "weapon_drops", "random_shop_weapons": "shop_weapons",
     "random_street_pickups": "street_pickups",
-    "random_horseshoe_places": "horseshoes_anywhere", "random_weather": "weather", "random_timecycle": "sky",
+    "random_weather": "weather", "random_timecycle": "sky",
     "widescreen": "widescreen", "randomize_stash_weapons": "stash_items",
     "random_radar_icons": "radar_icons", "random_cheats": "cheats",
     "randomize_job_rewards": "job_rewards",

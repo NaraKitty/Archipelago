@@ -145,6 +145,16 @@ def received(item: str, player: str = "", flags: int = 0) -> str:
     return f"~w~You received {kind_colour(flags)}{clean(item, ITEM_LETTERS)} ~w~from {clean(player, PLAYER_LETTERS)}"
 
 
+def collected(items: Sequence[int], position: int, player: str = "", flags: int = 0) -> str:
+    """The item at this position is a collectible: the text that the game shows for each of them, with how many the player has."""
+    name = names.ITEM_NAMES[items[position]]
+    item = f"{kind_colour(flags)}{name}"
+    have = f"{min(items[:position + 1].count(items[position]), names.COLLECTIBLE[name].count)} of {names.COLLECTIBLE[name].count}"
+    if not player:
+        return f"~w~You found your {item}~w~: {have}"
+    return f"{item} ~w~{have} from {clean(player, LARGE_LETTERS // 2)}"
+
+
 def received_many(count: int, important: Sequence[Tuple[str, int]]) -> str:
     """One message for a lot of items. The names of the important ones, given with their flags, are added as long as there is
     room."""

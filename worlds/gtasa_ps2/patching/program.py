@@ -22,9 +22,25 @@ CHECK = struct.Struct("<2H")              # struct check
 PLACE = struct.Struct("<3hH")             # struct place
 SWAP = struct.Struct("<8s8s")             # struct swap and struct look
 
-AUTOSAVE, FIRST_BUY = 4, 8     # OPTION_...
+AUTOSAVE, FIRST_BUY, NO_PRIZE, COLLECT = 4, 8, 16, 256     # OPTION_...
 NORMAL, STATIC, RELOAD, RAINBOW = range(4)   # COLOUR_...
 MONEY_SNAPSHOT, MONEY_OYSTER, MONEY_HORSESHOE = 0x2E0518, 0x2E0648, 0x2E0764   # where the game adds the 100 dollars
+PRIZES = (0x2E0598, 0x2E0690, 0x2E07AC)     # and 100000 for all snapshots, oysters or horseshoes
+# What the player comes across is no collectible any more: nothing is counted, no text and no prize. By their numbers in
+# catalogue.COLLECTIBLES. The received ones are counted by the add-on.
+NOT_COUNTED: Tuple[Tuple[Tuple[int, int, int], ...], ...] = (
+    ((0x4C1B80, 0x8F85144C, 0x3C03006B),    # the number of tags is script variable 801, not the number of sprayed walls:
+     (0x4C1B84, 0xAF801450, 0x8C632C74),    # lui v1, 0x6b; lw v1, 0x2c74(v1); jr ra; sw v1, 0x1450(gp)
+     (0x4C1B88, 0x00A0182D, 0x03E00008),
+     (0x4C1B8C, 0x10600012, 0xAF831450),
+     (0x4C16E8, 0x12000017, 0x10000017)),   # no text
+    ((0x2E0528, 0x3C023F80, 0x3C020000),    # counts 0 instead of 1
+     (0x2E0550, 0x45000015, 0x10000021)),   # past the texts and the prize
+    ((0x2E071C, 0x3C023F80, 0x3C020000),
+     (0x2E0734, 0x3C02447A, 0x3C020000),    # luck
+     (0x2E0784, 0x4500000E, 0x1000001A)),
+    ((0x2E062C, 0x3C023F80, 0x3C020000),
+     (0x2E0668, 0x4500000D, 0x10000019)))
 
 
 class ProgramError(ValueError):
@@ -169,6 +185,11 @@ def addon_edits(symbols: Mapping[str, int], addon: Addon) -> List[Edit]:
     edits += call((0x4C0F08,), 0x27DF60, "undressed") + call((0x4C0F78,), 0x19DDF0, "dressed")      # who the player looks like
     edits += call((0x2E0530,), 0x2D2A10, "photo_hook") + call((0x4D03C4, 0x4D0A58), 0x4D0480, "start_machine")
     edits += [Edit(at, 0x24420064, 0x24420000, "money for a collectible") for at in addon.unpaid]
+    if addon.options & NO_PRIZE:
+        edits += [Edit(at, 0x00831821, 0x00801821, "money for all collectibles") for at in PRIZES]     # move v1, a0
+    for i, places in enumerate(NOT_COUNTED):
+        if addon.options & COLLECT << i:
+            edits += [Edit(*place, "what lies around does not count") for place in places]
     # The shops' list has a mark for everything the player owns, no matter where from. 3 = bought in the shop, 1 = given
     edits += [Edit(0x4F2B98, 0x24040001, 0x24040003, "bought in a shop"),
               Edit(0x4F3504, 0x24040001, 0x00621821, "given"),          # addu v1, v1, v0

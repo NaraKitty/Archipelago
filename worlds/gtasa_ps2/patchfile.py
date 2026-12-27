@@ -44,7 +44,8 @@ def make_choices(world: "GtaSaWorld") -> Settings:
         random_seed=int(hashlib.sha256(f"{world.multiworld.seed_name} {world.player} looks".encode("utf8")).hexdigest()[:12], 16),
         order=dict(world.mission_order), gate_mode=options.mission_gates.value, free_slots=world.free_slots,
         after_mission={"at_marker": "marker"}.get(options.after_mission.current_key, options.after_mission.current_key),
-        paid_categories=world.paid_categories, shop_checks=world.shop_checks, logos=world.pickup_checks, rainbow_speed=options.rainbow_speed.value,
+        paid_categories=world.paid_categories, shop_checks=world.shop_checks, logos=world.pickup_checks,
+        collectible_items=[c.category for c in world.collectibles], rainbow_speed=options.rainbow_speed.value,
         property_prices=options.property_prices.value, **toggles, **choices)
 
 

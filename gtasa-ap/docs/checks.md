@@ -416,7 +416,7 @@ Bring the vehicle to the ship at the docks of San Fierro. The next list opens wh
 
 ### Gang Tags
 
-Spray over the tag. The Johnson house always has a spray can.
+Spray over the tag. It sends what this place holds; your own gang tags are items. The Johnson house always has a spray can.
 
 | Check | Region |
 |---|---|
@@ -523,7 +523,7 @@ Spray over the tag. The Johnson house always has a spray can.
 
 ### Snapshots
 
-Take a snapshot of this place: the Archipelago logo turns there. The Johnson house always has a camera.
+Take a snapshot of this place: the Archipelago logo turns there. It sends what this place holds; your own snapshots are items. The Johnson house always has a camera.
 
 | Check | Region | Place (x, y) | Paid in the original |
 |---|---|---|---|
@@ -580,7 +580,7 @@ Take a snapshot of this place: the Archipelago logo turns there. The Johnson hou
 
 ### Horseshoes
 
-Pick up what lies at this place. With Random Horseshoe Places that can be another kind of pickup.
+Pick it up. It sends what this place holds; your own horseshoes are items.
 
 | Check | Region | Place (x, y) | Paid in the original |
 |---|---|---|---|
@@ -637,7 +637,7 @@ Pick up what lies at this place. With Random Horseshoe Places that can be anothe
 
 ### Oysters
 
-Pick it up. Most of them lie at the bottom of the water.
+Pick it up. It sends what this place holds; your own oysters are items. Most of them lie at the bottom of the water.
 
 | Check | Region | Place (x, y) | Paid in the original |
 |---|---|---|---|
@@ -694,42 +694,42 @@ Pick it up. Most of them lie at the bottom of the water.
 
 ### Collection Milestones
 
-Find this many of them.
+Have this many of them. With Randomize Gang Tags, Randomize Snapshots, Randomize Horseshoes and Randomize Oysters, the ones you receive count.
 
-| Check | Region |
-|---|---|
-| 10 Gang Tags | Everywhere |
-| 20 Gang Tags | Everywhere |
-| 30 Gang Tags | Everywhere |
-| 40 Gang Tags | Everywhere |
-| 50 Gang Tags | Everywhere |
-| 60 Gang Tags | Everywhere |
-| 70 Gang Tags | Everywhere |
-| 80 Gang Tags | Everywhere |
-| 90 Gang Tags | Everywhere |
-| 100 Gang Tags | Everywhere |
-| 10 Snapshots | Everywhere |
-| 20 Snapshots | Everywhere |
-| 30 Snapshots | Everywhere |
-| 40 Snapshots | Everywhere |
-| 50 Snapshots | Everywhere |
-| 10 Horseshoes | Everywhere |
-| 20 Horseshoes | Everywhere |
-| 30 Horseshoes | Everywhere |
-| 40 Horseshoes | Everywhere |
-| 50 Horseshoes | Everywhere |
-| 10 Oysters | Everywhere |
-| 20 Oysters | Everywhere |
-| 30 Oysters | Everywhere |
-| 40 Oysters | Everywhere |
-| 50 Oysters | Everywhere |
-| 10 Stunt Jumps | Everywhere |
-| 20 Stunt Jumps | Everywhere |
-| 30 Stunt Jumps | Everywhere |
-| 40 Stunt Jumps | Everywhere |
-| 50 Stunt Jumps | Everywhere |
-| 60 Stunt Jumps | Everywhere |
-| 70 Stunt Jumps | Everywhere |
+| Check | Region | Paid in the original |
+|---|---|---|
+| 10 Gang Tags | Everywhere | |
+| 20 Gang Tags | Everywhere | |
+| 30 Gang Tags | Everywhere | |
+| 40 Gang Tags | Everywhere | |
+| 50 Gang Tags | Everywhere | |
+| 60 Gang Tags | Everywhere | |
+| 70 Gang Tags | Everywhere | |
+| 80 Gang Tags | Everywhere | |
+| 90 Gang Tags | Everywhere | |
+| 100 Gang Tags | Everywhere | |
+| 10 Snapshots | Everywhere | |
+| 20 Snapshots | Everywhere | |
+| 30 Snapshots | Everywhere | |
+| 40 Snapshots | Everywhere | |
+| 50 Snapshots | Everywhere | $100,000 |
+| 10 Horseshoes | Everywhere | |
+| 20 Horseshoes | Everywhere | |
+| 30 Horseshoes | Everywhere | |
+| 40 Horseshoes | Everywhere | |
+| 50 Horseshoes | Everywhere | $100,000 |
+| 10 Oysters | Everywhere | |
+| 20 Oysters | Everywhere | |
+| 30 Oysters | Everywhere | |
+| 40 Oysters | Everywhere | |
+| 50 Oysters | Everywhere | $100,000 |
+| 10 Stunt Jumps | Everywhere | |
+| 20 Stunt Jumps | Everywhere | |
+| 30 Stunt Jumps | Everywhere | |
+| 40 Stunt Jumps | Everywhere | |
+| 50 Stunt Jumps | Everywhere | |
+| 60 Stunt Jumps | Everywhere | |
+| 70 Stunt Jumps | Everywhere | |
 
 ### Unique Stunts
 
@@ -1608,3 +1608,4 @@ Take over this many territories. Off unless you turn them on.
 | Vehicles | Puts the vehicle on the road beside you | Vehicle: Infernus, Vehicle: Cheetah, Vehicle: Banshee, Vehicle: Turismo, Vehicle: Bullet, Vehicle: Super GT, Vehicle: Sultan, Vehicle: Hotknife, Vehicle: Monster, Vehicle: NRG-500, Vehicle: PCJ-600, Vehicle: Sanchez, Vehicle: Quad, Vehicle: Vortex, Vehicle: Combine Harvester, Vehicle: Caddy, Vehicle: BMX, Vehicle: Rhino |
 | Traps | Work at once | Wanted Level Trap, Slow Motion Trap, Fast Forward Trap, Earthquake Trap, Burning Car Trap, Flat Tires Trap, Fast Food Trap, Fog Trap, Thunderstorm Trap, Sandstorm Trap, Riot Trap, Drunk Trap |
 | Upgrades | What a side job gives for good in the original | Upgrade: Never Get Tired, Upgrade: Fireproof, Upgrade: More Armor, Upgrade: More Health, Upgrade: Taxi Nitro |
+| Collectibles | One more of them. Only the ones you receive count, see Randomize Gang Tags and the settings after it | Gang Tag, Snapshot, Horseshoe, Oyster |

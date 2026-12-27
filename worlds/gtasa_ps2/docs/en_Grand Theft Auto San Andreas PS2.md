@@ -26,7 +26,9 @@ with the story, as in the original (see [below](#when-does-side-content-open)). 
 between missions are gone.
 
 What the original pays you for missions, stunts, snapshots, horseshoes and oysters are items now, spread over the
-multiworld. So are the weapons that wait at home for who has found all tags, snapshots or horseshoes.
+multiworld. So are the gang tags, snapshots, horseshoes and oysters themselves, and the weapons that wait at home for who has all
+tags, snapshots or horseshoes. What you spray over, photograph and pick up is sent to somebody, and your tags, your weapons and
+your money come from you or from anybody else.
 
 ## What is the goal?
 
@@ -55,11 +57,11 @@ is a setting. The last four are off unless you turn them on, because they take v
 | Export Car Checks | 30 | Bring each vehicle on the three lists to the docks of San Fierro |
 | Side Job Checks | 33 or 58 | Taxi, paramedic, firefighter, vigilante, burglary, pimping, trucking, quarry, valet parking, freight trains and couriers |
 | Randomize Side Job Rewards | 5 of these | What the side jobs give for good becomes items. The long jobs that end in one are checks then, even with Side Job Checks on "some" |
-| Gang Tag Checks | 100 | Spray over a tag |
-| Snapshot Checks | 50 | Take a snapshot in San Fierro: photograph the logo that turns there |
-| Horseshoe Checks | 50 | Pick up a horseshoe |
-| Oyster Checks | 50 | Pick up an oyster |
-| Collection Milestone Checks | 32 | Every tenth tag, snapshot, horseshoe, oyster and stunt |
+| Randomize Gang Tags | 100 | Spray over a tag |
+| Randomize Snapshots | 50 | Take a snapshot in San Fierro: photograph the logo that turns there |
+| Randomize Horseshoes | 50 | Pick up a horseshoe |
+| Randomize Oysters | 50 | Pick up an oyster |
+| Collection Milestone Checks | 32 | Have 10, 20 and so on up to all tags, snapshots, horseshoes, oysters and stunts |
 | Unique Stunt Checks | 70 | Land a unique jump |
 | Street Weapon Checks | 252 | Pick up a weapon that lies around, the first time |
 | Street Pickup Checks | 95 | The same for body armor and police bribes |
@@ -87,8 +89,30 @@ pickup looks as it always did.
 A pickup with the logo can always be taken: walk into it and its check is sent, even with full health or armor, with no police after
 you, or with the same kind of weapon in your hands. If the game would not have given you the thing itself just then, it stays there.
 
-A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie where horseshoe 7 used to be, and it sends
-"Horseshoe 7".
+A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie where the original has a police bribe, and it
+sends that place's check.
+
+### How do gang tags, snapshots, horseshoes and oysters work?
+
+With **Randomize Gang Tags**, 100 of the items in the multiworld are your gang tags. You can find them yourself, and so can
+everybody else: they may lie at any check of any game. The 100 tags on the walls of Los Santos are 100 checks, and each one
+sends whatever it holds. **Randomize Snapshots**, **Randomize Horseshoes** and **Randomize Oysters** do the same with 50 of each.
+
+Only the ones you **receive** count. When one arrives, the game shows it in its own way, "Gang Tag 3 of 100", and the
+statistics, Collection Milestone Checks and everything they bring go by that number:
+
+| Items | What they bring |
+|---|---|
+| Gang Tag | Respect with each one. All of them give the Families better guns |
+| Snapshot | Nothing of its own |
+| Horseshoe | Luck with each one |
+| Oyster | All of them give you full lung capacity and make you more attractive to women |
+
+Without Randomize Stash Weapons, all tags, snapshots or horseshoes bring the weapons of their stash too. Spraying over a tag,
+photographing or picking something up at one of the places does not change the number, unless your own tag, snapshot, horseshoe
+or oyster was there.
+
+Off: they are as in the original. They count when you find them, and they are no checks.
 
 ## Which items can I receive?
 
@@ -96,6 +120,8 @@ A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie w
 |---|---|
 | Progressive Mission | Opens the next locked story marker |
 | Progressive Sweet, Progressive Cesar Vialpando and so on | Opens the next locked marker of that contact |
+| Gang Tag | One more of your 100 gang tags |
+| Snapshot, Horseshoe, Oyster | One more of your 50 |
 | Johnson House AK-47, Four Dragons Casino M4 ... | Makes this weapon appear at that stash |
 | $100 up to $1,000,000 | Money, the same amounts the original pays |
 | Weapons | With ammunition, straight into your hand. While you carry another loaded weapon of the same kind, the new one waits until that one is empty. Everything Ammu-Nation sells is among them |
@@ -222,11 +248,10 @@ one of your own of that type in the same space and get in. Yours is not swapped.
 
 | Setting | What it does |
 |---|---|
-| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds grenades, rockets and fire, which is hard |
+| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds melee weapons, grenades and Molotovs, and for the police flamethrowers, rocket launchers and miniguns, which is hard |
 | Random Weapon Drops | Peds who die drop a random weapon |
 | Random Shop Weapons | Ammu-Nation hands over a random weapon each time you buy one. Off: the one you chose |
 | Random Street Pickups | What lies around in the state trades places |
-| Random Horseshoe Places | Horseshoes trade places with those pickups |
 
 ### Colours and weather
 

@@ -74,7 +74,7 @@ class Settings:
     shop_checks: List[str] = field(default_factory=list)    # shops whose goods are checks: the first purchase only sends it
     logos: List[str] = field(default_factory=lambda: list(catalogue.CATEGORIES))  # checks to pick up that this seed has
     street_pickups: bool = False
-    horseshoes_anywhere: bool = False
+    collectible_items: List[str] = field(default_factory=list)      # what only counts when it was received
     parked_cars: bool = False
     traffic: bool = False
     street_people: bool = False
@@ -105,6 +105,7 @@ class Settings:
     def from_json(cls, text: str) -> "Settings":
         data = json.loads(text)
         data.pop("fade_colours", None)      # a setting of version 0.2.0 that is gone: fades are always black
+        data.pop("horseshoes_anywhere", None)   # and one of version 0.3.0: horseshoes lie where the original has them
         data.setdefault("job_rewards", False)   # up to version 0.2.2 there were no such items
         data.setdefault("logos", [])
         clothes = data.pop("player_clothes", "normal")     # its name up to version 0.2.2
@@ -220,8 +221,6 @@ def _script(read: Callable[[str], bytes], settings: Settings) -> Tuple[bytes, by
     order = settings.order or {n: n for n in story.SLOT}
 
     # first what only changes contents, because it looks for the original's instructions
-    if settings.horseshoes_anywhere:
-        shuffle.horseshoes_anywhere(script, _random(settings, "horseshoes"))
     if settings.street_pickups:
         shuffle.street_pickups(script, _random(settings, "pickups"))
     if settings.mission_cars:
@@ -242,6 +241,8 @@ def _script(read: Callable[[str], bytes], settings: Settings) -> Tuple[bytes, by
                                 wake_up=settings.wake_up, seed_key=settings.seed_mark)
     patch.story_locks = settings.story_locks
     stashes = world.stash_items(script) if settings.stash_items else []
+    if catalogue.TAG_CHECK in settings.collectible_items:
+        world.received_tags(script)
     world.count_cars(script, patch.state)
     world.stock_the_shops(script, patch.state)
     if settings.job_rewards:
@@ -295,7 +296,9 @@ def _program(original: bytes, card: bytes, settings: Settings, state: missions.S
         seed=settings.seed, seed_mark=settings.seed_mark, variables=state.base, check_variables=state.checks, layout=layout,
         checks=checks, places=places,
         options=(program.AUTOSAVE if settings.autosave else 0)
-                | (program.FIRST_BUY if catalogue.GUN_SHOP in settings.shop_checks else 0),
+                | (program.FIRST_BUY if catalogue.GUN_SHOP in settings.shop_checks else 0)
+                | (program.NO_PRIZE if catalogue.COLLECTION in settings.paid_categories else 0)
+                | sum(program.COLLECT << i for i, c in enumerate(catalogue.COLLECTIBLES) if c.category in settings.collectible_items),
         unpaid=[at for category, at in collectibles.items() if category in settings.paid_categories],
         hud=COLOURS[settings.hud_colours], menu=COLOURS[settings.menu_colours], markers=COLOURS[settings.marker_colours], glow=COLOURS[settings.pickup_colours],
         lamps=COLOURS[settings.lamp_colours],
@@ -320,7 +323,7 @@ def _program(original: bytes, card: bytes, settings: Settings, state: missions.S
     return program.attach_addon(changed, code, addon), program.card_module(card, symbols, settings.seed_mark)
 
 
-# the places of what the game does not always let the player take (packages can be exchanged for guns): walking into it is enough as long as it is a check
+# the places of what the game does not always let the player take: walking into it is enough as long as it is a check
 ALWAYS_TAKEN = (catalogue.HORSESHOE, catalogue.OYSTER, catalogue.STREET_WEAPON, catalogue.STREET_ITEM, catalogue.STASH)
 
 

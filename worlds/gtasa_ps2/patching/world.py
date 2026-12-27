@@ -287,6 +287,15 @@ def stash_items(script: scm.Script) -> List[scm.Op]:
     return stashes
 
 
+def received_tags(script: scm.Script) -> None:
+    """The script counts the walls that are sprayed. The add-on counts the received tags in the same variable, which is saved."""
+    begin, end = _collections(script)
+    asks = [o for o in script.main[begin:end] if o.name == "FIND_NUMBER_TAGS_TAGGED"]
+    if len(asks) != 1 or asks[0].args[0].value != 801 * 4:
+        raise ValueError("the gang tags are counted in another way than expected")
+    drop(script.main, asks)
+
+
 def count_cars(script: scm.Script, state: State) -> None:
     """The board at the docks is wiped when its ten cars are delivered. A counter for each of the ten lines remembers how often
     that line was filled in: the second list's third car is done when the third counter reaches 2."""
