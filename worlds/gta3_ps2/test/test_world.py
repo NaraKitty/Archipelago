@@ -1,0 +1,367 @@
+import hashlib
+import json
+import os
+import tempfile
+import zipfile
+from argparse import Namespace
+from collections import Counter
+
+from BaseClasses import CollectionState, ItemClassification, MultiWorld
+from Fill import distribute_items_restrictive
+from test.bases import WorldTestBase
+from worlds.AutoWorld import call_all
+
+from .. import catalogue, names, patchfile, story
+from ..options import PATCH_CHOICES, PATCH_TOGGLES, Goal, option_groups
+from ..patching.build import Settings
+from ..world import CHECK_OPTIONS, LOGIC_OPTIONS, PASSED, VICTORY
+
+EVERY_CHECK_OFF = {option: 0 for option in CHECK_OPTIONS.values()}
+ORDER = list(story.STORY_ORDER)
+FIRST = ORDER[0]
+
+
+class Gta3TestBase(WorldTestBase):
+    game = names.GAME
+
+    def here(self, category=None):
+        """The names of the checks of this game."""
+        return {spot.name for spot in self.multiworld.get_locations(self.player) if spot.address is not None
+                and category in (None, catalogue.CHECK_BY_NAME[spot.name].category)}
+
+    def pool(self):
+        return Counter(item.name for item in self.multiworld.itempool if item.player == self.player)
+
+    def open_markers(self):
+        return [n for n in ORDER if self.can_reach_region(catalogue.story_check(n))]
+
+
+class TestDefault(Gta3TestBase):
+    def test_counts(self):
+        found = Counter(c.category for c in catalogue.CHECKS)
+        self.assertEqual(found, {
+            catalogue.STORY: 65, catalogue.SIDE_MISSION: 8, catalogue.PACKAGE: 100, catalogue.PACKAGE_REWARD: 10,
+            catalogue.RAMPAGE: 21, catalogue.STUNT: 21, catalogue.IMPORT: 35, catalogue.SIDE_JOB: 29,
+            catalogue.STREET_WEAPON: 26, catalogue.STREET_ITEM: 87, catalogue.HIDEOUT: 19, catalogue.GUN_SHOP: 9})
+        # the last marker is the goal, and 11 long side jobs are off unless somebody wants them
+        self.assertEqual(len(self.here()), 430 - 1 - 11)
+        self.assertNotIn(names.FINALE_CHECK, self.here())
+
+    def test_ids_never_change(self):
+        """Seeds that are being played depend on these numbers. New ones may only be added."""
+        facts = json.dumps([sorted(names.ITEM_IDS.items()), sorted(names.LOCATION_IDS.items())])
+        self.assertEqual(hashlib.sha256(facts.encode()).hexdigest()[:16], "201422e73365fd9f")    # version 0.3.0
+
+    def test_groups_cover_everything(self):
+        spots = set().union(*(g for n, g in self.world.location_name_groups.items() if n != "Everywhere"))
+        items = set().union(*(g for n, g in self.world.item_name_groups.items() if n != "Everything"))
+        self.assertEqual(spots, set(names.LOCATION_IDS))
+        self.assertEqual(items, set(names.ITEM_IDS))
+
+    def test_every_option_has_a_group(self):
+        def is_ours(option):
+            return option.__module__ == Goal.__module__ and option is not Goal   # Archipelago shows the goal first
+        grouped = [option for group in option_groups for option in group.options if is_ours(option)]
+        ours = {option for option in self.world.options_dataclass.type_hints.values() if is_ours(option)}
+        self.assertEqual(set(grouped), ours)
+        self.assertEqual(len(grouped), len(ours))
+
+    def test_missions_are_mixed(self):
+        order = self.world.mission_order
+        self.assertEqual(sorted(order), sorted(story.SLOT))
+        self.assertEqual(sorted(order.values()), sorted(story.SLOT))
+        self.assertNotEqual(list(order), list(order.values()))
+
+    def test_first_mission_is_random_too(self):
+        first = set()
+        for seed in range(30):
+            self.world_setup(seed)
+            first.add(self.world.mission_order[FIRST])
+        self.assertGreater(len(first), 15)
+
+    def test_no_place_is_left_over(self):
+        self.assertEqual(len(self.multiworld.itempool), len(self.multiworld.get_unfilled_locations(self.player)))
+
+
+class TestInOrder(Gta3TestBase):
+    options = {"mission_gates": "in_order", "starting_missions": 1, "spare_progressive_missions": 0}
+
+    def test_every_item_opens_the_next_marker(self):
+        items = self.get_items_by_name(names.PROGRESSIVE)
+        self.assertEqual(len(items), len(ORDER) - 1)
+        for position in range(len(ORDER)):
+            self.assertEqual(self.open_markers(), ORDER[:position + 1])
+            if position < len(items):
+                self.assertBeatable(False)
+                self.collect(items[position])
+        self.assertBeatable(True)
+
+
+class TestInOrderEasyStart(Gta3TestBase):
+    options = {"mission_gates": "in_order", "starting_missions": 20, "spare_progressive_missions": 20}
+
+    def test_counts(self):
+        self.assertEqual(self.open_markers(), ORDER[:20])
+        self.assertEqual(self.pool()[names.PROGRESSIVE], 65 - 20 + 20)
+
+
+class TestByContact(Gta3TestBase):
+    options = {"mission_gates": "by_contact", "starting_missions": 1}
+
+    def test_every_contact_has_items_of_their_own(self):
+        pool = self.pool()
+        self.assertEqual(pool[names.PROGRESSIVE], 0)
+        for key, item in names.CONTACT_ITEMS.items():
+            self.assertEqual(pool[item], len(names.contact_order(key)), item)
+
+    def test_only_the_first_marker_is_open(self):
+        self.assertEqual(self.open_markers(), [FIRST])
+
+    def test_a_contact_waits_for_who_sends_you_there(self):
+        """All of El Burro's items do not help as long as the marker that leads to him is locked."""
+        luigi = self.get_items_by_name(names.CONTACT_ITEMS["luigi"])
+        self.collect(luigi[0])
+        self.assertIn(names.contact_order("luigi")[0], self.open_markers())
+        self.assertNotIn(names.contact_order("luigi")[1], self.open_markers())
+        self.collect(self.get_items_by_name(names.CONTACT_ITEMS["catalina"]))
+        self.assertNotIn(names.FINALE, self.open_markers())
+
+
+class TestByContactStart(Gta3TestBase):
+    options = {"mission_gates": "by_contact", "starting_missions": 6}
+
+    def test_start(self):
+        self.assertLessEqual(set(ORDER[:6]), set(self.open_markers()))
+        self.assertEqual(len(self.multiworld.precollected_items[self.player]), 5)
+
+
+class TestGatesOff(Gta3TestBase):
+    options = {"mission_gates": "off"}
+
+    def test_nothing_is_locked(self):
+        self.assertEqual(self.open_markers(), ORDER)
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.GATES])
+
+
+class TestStoryOnly(Gta3TestBase):
+    """The smallest game there can be: 64 markers and nothing else."""
+    options = {**EVERY_CHECK_OFF, "mission_gates": "in_order", "starting_missions": 1}
+
+    def test_small(self):
+        self.assertEqual(self.here(), self.here(catalogue.STORY))
+        self.assertEqual(self.pool()[names.PROGRESSIVE], 64)
+
+
+class TestStoryOnlyByContact(Gta3TestBase):
+    options = {**EVERY_CHECK_OFF, "mission_gates": "by_contact", "starting_missions": 1}
+
+    def test_always_finds_a_way(self):
+        for seed in range(25):
+            self.world_setup(seed)
+            call_all(self.multiworld, "pre_fill")
+            distribute_items_restrictive(self.multiworld)
+            self.assertBeatable(True)
+
+
+class TestAllMissions(Gta3TestBase):
+    options = {"goal": "all_missions", "mission_gates": "by_contact", "side_job_checks": "all"}
+
+    def test_everything(self):
+        self.assertEqual(self.here(), set(names.LOCATION_IDS))
+
+    def test_one_missing_mission_is_too_few(self):
+        dice = names.CONTACT_ITEMS["dice"]
+        self.collect_all_but([dice, PASSED, VICTORY])
+        self.multiworld.state.sweep_for_advancements()
+        self.assertTrue(self.multiworld.state.has(VICTORY, self.player))
+        self.assertBeatable(False)
+        self.collect_by_name(dice)
+        self.multiworld.state.sweep_for_advancements()
+        self.assertBeatable(True)
+
+
+class TestKeepLast(Gta3TestBase):
+    options = {"keep_last_mission": True}
+
+    def test_the_exchange_is_last(self):
+        for seed in range(10):
+            self.world_setup(seed)
+            self.assertEqual(self.world.mission_order[names.FINALE], names.FINALE)
+
+
+class TestOriginalOrder(Gta3TestBase):
+    options = {"randomize_missions": False}
+
+    def test_order(self):
+        self.assertTrue(all(a == b for a, b in self.world.mission_order.items()))
+
+
+class TestHideoutRewards(Gta3TestBase):
+    def test_each_pickup_needs_its_item(self):
+        for _, item in catalogue.HIDEOUT_GRANTS:
+            check = next(c.name for c in catalogue.CHECKS if c.needs_item == item)
+            self.assertFalse(self.can_reach_location(check))
+            self.collect_by_name(item)
+            self.assertTrue(self.can_reach_location(check))
+        self.assertEqual(sum(self.pool()[item] for item in names.HIDEOUT_ITEMS), 19)
+
+
+class TestHideoutRewardsOff(Gta3TestBase):
+    options = {"randomize_hideout_rewards": False}
+
+    def test_nothing(self):
+        self.assertFalse(self.here(catalogue.HIDEOUT))
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.REWARDS])
+
+
+class TestMoney(Gta3TestBase):
+    def test_as_much_as_the_original_pays(self):
+        paid = sum(c.reward for c in catalogue.CHECKS)
+        pool = sum(names.ITEMS[n].value * count for n, count in self.pool().items() if names.ITEMS[n].group == names.CASH)
+        self.assertGreater(pool, paid * 0.8)
+        self.assertLessEqual(pool, paid)
+
+    def test_nobody_is_paid_twice(self):
+        self.assertEqual(set(self.world.paid_categories),
+                         {catalogue.STORY, catalogue.SIDE_MISSION, catalogue.PACKAGE, catalogue.RAMPAGE, catalogue.STUNT,
+                          catalogue.IMPORT})
+
+
+class TestMoneyWithoutRampages(Gta3TestBase):
+    options = {"rampage_checks": False}
+
+    def test_rampages_still_pay(self):
+        """What is no check keeps its own money."""
+        self.assertNotIn(catalogue.RAMPAGE, self.world.paid_categories)
+
+
+class TestMoneyOff(Gta3TestBase):
+    options = {"randomize_money": False}
+
+    def test_no_money(self):
+        self.assertEqual(self.world.paid_categories, [])
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.CASH])
+
+
+class TestEachCategory(Gta3TestBase):
+    run_default_tests = False
+
+    def test_one_setting_for_each(self):
+        for category, option in CHECK_OPTIONS.items():
+            with self.subTest(option):
+                self.options = {**EVERY_CHECK_OFF, option: 1, "mission_gates": "off"}
+                self.world_setup()
+                self.assertEqual({catalogue.CHECK_BY_NAME[n].category for n in self.here()}, {catalogue.STORY, category})
+
+
+class TestShops(Gta3TestBase):
+    options = {"gun_shop_checks": True}
+
+    def test_goods_are_items(self):
+        """Everything that is on sale is an item as well."""
+        wanted = Counter(names.GOODS.values())
+        self.assertTrue(set(wanted) <= set(names.ITEMS))
+        self.assertFalse(wanted - self.pool())
+
+
+class TestNoShops(Gta3TestBase):
+    options = {"gun_shop_checks": False, "trap_chance": 100, "traps": ["Riot Trap"]}
+
+    def test_nothing(self):
+        self.assertFalse(self.here() & set(names.GOODS))
+        self.assertFalse(set(self.pool()) & set(names.GOODS.values()))
+
+
+class TestTraps(Gta3TestBase):
+    options = {"trap_chance": 100, "traps": ["Riot Trap", "Fog Trap"]}
+
+    def test_only_the_chosen_ones(self):
+        filler = {i.name for i in self.multiworld.itempool if i.classification == ItemClassification.trap}
+        self.assertEqual(filler, {"Riot Trap", "Fog Trap"})
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].weight and n not in names.GOODS.values()])
+
+
+class TestNoTraps(Gta3TestBase):
+    options = {"trap_chance": 0}
+
+    def test_none(self):
+        self.assertFalse([n for n in self.pool() if n in names.TRAP_ITEMS])
+
+
+class TestPatchFile(Gta3TestBase):
+    options = {"hud_colours": "static", "trails_colours": "weather", "riot_weather": "often", "police_weapons": "anything",
+               "widescreen": False}
+
+    def test_choices_reach_the_patcher(self):
+        choices = patchfile.make_choices(self.world)
+        self.assertEqual((choices.hud_colours, choices.trail_colours, choices.riots, choices.police_weapons, choices.widescreen),
+                         ("random_on_reload", "random", "often", "anything", False))
+        self.assertEqual(choices.order, self.world.mission_order)
+        self.assertEqual(Settings.from_json(choices.to_json()), choices)
+
+    def test_every_value_is_known_to_the_patcher(self):
+        hints = self.world.options_dataclass.type_hints
+        for name in PATCH_CHOICES:
+            option = getattr(self.world.options, name)
+            before = option.value
+            for value in hints[name].name_lookup:
+                option.value = value
+                Settings.from_json(patchfile.make_choices(self.world).to_json())
+            option.value = before
+
+    def test_looks_do_not_change_the_game(self):
+        """Everything that is only for the patcher stays out of the slot data, and what the client needs is in it."""
+        data = json.loads(json.dumps(self.world.fill_slot_data()))
+        self.assertFalse((set(PATCH_CHOICES) | set(PATCH_TOGGLES)) - {"randomize_hideout_rewards", *LOGIC_OPTIONS} & set(data))
+        self.assertLessEqual(set(LOGIC_OPTIONS), set(data))
+
+    def test_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = patchfile.write_patch(self.world, folder)
+            self.assertTrue(path.endswith(".apgta3"))
+            self.assertLess(os.path.getsize(path), 20000)
+            with zipfile.ZipFile(path) as z:
+                self.assertEqual(set(z.namelist()), {"archipelago.json", patchfile.CHOICES})
+
+
+class TestTracker(Gta3TestBase):
+    """Universal Tracker makes a world from the slot data alone. Its logic has to be the seed's."""
+    options = {"goal": "all_missions", "mission_gates": "by_contact", "starting_missions": 5, "side_job_checks": "all",
+               "stunt_checks": False, "randomize_hideout_rewards": False}
+    run_default_tests = False
+
+    def test_same_logic(self):
+        real = self.world
+        facts = json.loads(json.dumps(real.interpret_slot_data(real.fill_slot_data())))
+        self.multiworld = MultiWorld(1)
+        self.multiworld.game[1], self.multiworld.player_name = real.game, {1: "Tester"}
+        self.multiworld.set_seed(99)
+        self.multiworld.re_gen_passthrough = {real.game: facts}
+        hints = type(real).options_dataclass.type_hints
+        self.multiworld.set_options(Namespace(**{k: {1: o.from_any(o.default)} for k, o in hints.items()}))
+        self.multiworld.state = CollectionState(self.multiworld)
+        for step in ("generate_early", "create_regions", "create_items", "set_rules"):
+            call_all(self.multiworld, step)
+        other = self.multiworld.worlds[1]
+        self.assertEqual(other.mission_order, real.mission_order)
+        self.assertEqual({spot.name for spot in self.multiworld.get_locations()},
+                         {spot.name for spot in real.multiworld.get_locations()})
+        self.assertEqual([i.name for i in self.multiworld.precollected_items[1]],
+                         [i.name for i in real.multiworld.precollected_items[1]])
+        for name in LOGIC_OPTIONS:
+            self.assertEqual(getattr(other.options, name).value, getattr(real.options, name).value, name)
+
+
+class TestGuides(Gta3TestBase):
+    run_default_tests = False
+
+    def test_page_is_complete(self):
+        """The game page has to name every setting. The list of all checks is made by tools/list_checks.py."""
+        page = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", f"en_{names.GAME}.md")
+        with open(page, encoding="utf8") as f:
+            text = f.read()
+        for option in self.world.options_dataclass.type_hints.values():
+            if option.__module__ == Goal.__module__:
+                self.assertIn(option.display_name, text)
+        for item in (*names.TRAP_ITEMS, names.PROGRESSIVE):
+            self.assertIn(item, text)

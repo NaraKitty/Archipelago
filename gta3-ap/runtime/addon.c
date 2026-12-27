@@ -1,0 +1,1521 @@
+/* Grand Theft Auto III (PS2, SLUS-20062) Archipelago add-on.
+ *
+ * Loaded behind the game's own data through a program header the game ships empty. The game's memory manager is
+ * told to begin 64 KB later. Everything here runs on the game's main thread.
+ *
+ * What the game has to do itself (weapons, cars, weather) is ordered from a script thread, see patching/world.py. */
+#include "mailbox.h"
+
+#define box ((volatile struct mailbox *)MAILBOX_ADDRESS)
+
+__attribute__((section(".config"), used)) const volatile struct seed_config config = {
+    {'G', 'T', 'A', '3', 'A', 'P', 0, 0}, 2, 1, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {0}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+/* ------------------------------------------------------------ the game */
+#define game_process ((void (*)(void))0x0027A6F0)
+#define game_pad_read ((s32 (*)(s32 port, s32 slot, u8 *data))0x0011F2E8)
+#define game_pickup ((u32 (*)(struct pickup *))0x003056F0)
+#define game_help ((void (*)(const u16 *text, u32 quick))0x002D22C0)
+#define game_subtitle ((void (*)(const u16 *text, u32 time, u32 flag))0x001C6E60)
+#define game_big_text ((void (*)(const u16 *text, u32 time, u32 kind))0x001C6A70)
+#define game_rand ((u32 (*)(void))0x00109E88)
+#define game_blip_colour ((u32 (*)(s32 colour, u32 bright))0x00297070)
+#define game_paint ((void (*)(u8 *model, u32 first, u32 second))0x002B06B0)
+#define game_trails ((void (*)(u8 *camera))0x00247390)
+#define game_is_player ((u32 (*)(const void *ped))0x001D0E80)
+#define game_ped_voice ((u32 (*)(void *audio, u8 *ped, u32 sound))0x002395A0)
+#define game_sniper ((u32 (*)(void *weapon, void *shooter))0x0019D700)
+#define game_instant_hit ((u32 (*)(void *weapon, void *shooter, float *from))0x001A0460)
+#define game_give_weapon ((u32 (*)(void *ped, u32 weapon, u32 ammunition))0x001D8950)
+#define game_choose_weapon ((void (*)(void *ped, s32 slot))0x001D8810)
+#define game_goods ((u32 (*)(u32 model))0x003024C0)
+#define game_sound ((void (*)(u32 audio, u32 sound, u32 what))0x00245A70)
+#define SOUNDS 0x00416384
+#define BOUGHT 0x47
+#define FIRST_MODEL 170
+#define SELECTED 0x578                          /* in a person: the slot of the weapon in the hand */
+#define game_request ((void (*)(s32 model, s32 flags))0x002E1F00)
+#define game_forget_plan ((void (*)(u8 *ped))0x002F5150)
+#define game_walk_on ((void (*)(u8 *ped, s32 direction))0x001D4B10)
+#define game_pass_time ((void (*)(u32 minutes))0x002CA0C0)
+#define game_new_pickup ((u32 (*)(const u32 *where, u32 model, u32 type, u32 ammunition))0x00306B80)
+#define game_new_car ((void *(*)(void *car, s32 model, u32 maker))0x001B7190)
+#define game_end_remote ((void (*)(void))0x0032ED50)
+#define game_read_slots ((void (*)(u32 card, u32 port))0x00326420)
+#define game_save_slot ((void (*)(u32 card, u32 slot))0x00326000)
+#define game_stop_clock ((void (*)(void))0x002A1B90)
+#define game_find_file ((u32 (*)(void *directory, const char *name, u32 *place, u32 *size))0x0033B840)
+#define game_first_object ((u8 *(*)(void *frame))0x001824E0)
+#define game_draw_head ((void (*)(u8 *head))0x0033B4A0)
+#define game_go_on_clock ((void (*)(void))0x002A1C10)
+
+#define VARIABLES ((volatile s32 *)0x004A06A0) /* the script's global variables */
+#define ON_MISSION VARIABLES[207]
+#define MONEY (*(volatile s32 *)0x00510428)
+#define FILM (*(volatile u8 *)0x00417080)      /* a cutscene is running */
+#define FADE (*(volatile u32 *)0x004F1A7C)     /* 0.0 = the picture is clear */
+#define TIMER (*(volatile s32 *)0x004169AC)    /* the time played, in milliseconds */
+#define PAD_0 0x00508F40
+#define NO_CONTROL (*(volatile u8 *)(PAD_0 + 0x5D)) /* the player cannot move: a scripted scene */
+#define HELP_STATE (*(volatile s32 *)0x00416BD0) /* 0 = no help message on screen */
+#define MODEL_STATE(model) (*(volatile u8 *)(0x005F4FC8 + (model) * 16)) /* 1 = loaded */
+#define TRAILS_ON (*(volatile s16 *)0x0041714C) /* Trails in the display settings */
+#define GLOW ((volatile u8 *)0x003FE708)       /* three tables of 16: red, green and blue of the weapon pickups */
+
+struct pickup {
+    u8 type, gone;
+    u16 ammunition;
+    void *object;
+    u32 timer;
+    u16 money, id;
+    u32 x, y, z;
+};
+#define PACKAGE 5   /* pickup type: hidden package */
+
+/* our own script variables: the order of the first STATE_FIELDS in patching/missions.py */
+#define ENTITY_MODEL 0x70
+struct own {
+    s32 items, seed, goal, slot, alive, dead, order, value, extra, model, riot, layout, wide, pick, parked,
+        held_health, held_armour, ending;
+};
+#define own ((volatile struct own *)(VARIABLES + config.variables))
+
+/* A real PS2 can leave a loop of six instructions or fewer too early. */
+#define PAD_LOOP __asm__ volatile("nop\n\tnop\n\tnop\n\tnop")
+
+/* ------------------------------------------------------------ messages */
+#define QUEUE 6
+static u16 shown[TEXT_SIZE];
+static char queue[QUEUE][TEXT_SIZE];
+static u32 queue_first, queue_length, message_rest;
+
+static void say(volatile const char *text) {
+    char *to;
+    u32 i;
+    if (!text[0] || queue_length == QUEUE)
+        return;
+    to = queue[(queue_first + queue_length) % QUEUE];
+    for (i = 0; i < TEXT_SIZE - 1 && text[i]; i++) {
+        to[i] = text[i];
+        PAD_LOOP;
+    }
+    to[i] = 0;
+    queue_length++;
+}
+
+static void show_messages(void) {
+    const char *from;
+    u32 i;
+    if (message_rest) {
+        message_rest--;
+        return;
+    }
+    if (!queue_length || HELP_STATE)
+        return;
+    from = queue[queue_first];
+    for (i = 0; i < TEXT_SIZE - 1 && from[i]; i++) {
+        shown[i] = (u8)from[i];
+        PAD_LOOP;
+    }
+    shown[i] = 0;
+    queue_first = (queue_first + 1) % QUEUE;
+    queue_length--;
+    message_rest = 10;
+    game_help(shown, queue_length != 0); /* 1 = shorter, because the next one waits */
+}
+
+/* What was sent, without waiting for the help box: as a subtitle, or in large letters. The game keeps the address of a text and
+ * not the text itself, so each has a place of its own. A large text waits until the game's own of that kind is gone. */
+#define BIG_TEXT(kind) (*(const u16 *volatile *)(0x004488C0 + (kind) * 0x84))
+#define BIG_KINDS 6
+#define NOTE_TIME 5000
+
+static u32 put_note(void) {
+    static u16 subtitle[TEXT_SIZE], big[TEXT_SIZE];
+    u32 kind = (box->text_style - TEXT_BIG) % BIG_KINDS, i;
+    u16 *to = box->text_style == TEXT_SUBTITLE ? subtitle : big;
+    if (to == big && BIG_TEXT(kind))
+        return 0;
+    for (i = 0; i < TEXT_SIZE - 1 && box->text[i]; i++) {
+        to[i] = (u8)box->text[i];
+        PAD_LOOP;
+    }
+    to[i] = 0;
+    if (to == subtitle)
+        game_subtitle(subtitle, NOTE_TIME, 1);
+    else
+        game_big_text(big, NOTE_TIME, kind);
+    return 1;
+}
+
+/* ------------------------------------------------------------ colours */
+#define PAUSED (*(volatile u8 *)0x004169CC) /* the pause menu is open */
+static u32 display_seen, display_turn, was_paused;
+
+static u32 mix(u32 n) {
+    n ^= n >> 16;
+    n *= 0x45D9F3Bu;
+    n ^= n >> 15;
+    n *= 0x2C1B3C6Du;
+    n ^= n >> 14;
+    return n;
+}
+
+/* A strong colour. hue: 1536 steps around the circle. Returns 0x00bbggrr. */
+static u32 colour_of(u32 hue) {
+    u32 up = hue & 255, down = 255 - up;
+    switch (hue >> 8 & 7) {
+    case 0: return 255 | up << 8;
+    case 1: return down | 255 << 8;
+    case 2: return 255 << 8 | up << 16;
+    case 3: return down << 8 | 255 << 16;
+    case 4: return up | 255 << 16;
+    default: return 255 | down << 16;
+    }
+}
+
+static u32 new_colour(u32 mode, u32 thing) {
+    u32 n;
+    if (mode == COLOUR_RAINBOW)
+        return colour_of((box->frames * config.rainbow_speed + mix(thing) % 512) % 1536);
+    n = mix(thing * 31 + config.seed_mark) % 1536;
+    if (mode == COLOUR_RELOAD) /* at least 70 degrees away from the last one */
+        n += display_turn + mix(thing + display_turn) % 200;
+    n = colour_of(n % 1536);
+    return n | 0x303030; /* a little lighter, so that it can be read on a dark street */
+}
+
+/* In place of the colour constructor in the drawing of the display. */
+u8 *hud_colour(u8 *to, u32 red, u32 green, u32 blue, u32 alpha) {
+    u32 r = red & 255, g = green & 255, b = blue & 255;
+    if ((r | g << 8 | b << 16) == 0x967359) { /* the money: on every picture that has the display */
+        if (box->frames - display_seen > 5)
+            display_turn += 500 + game_rand() % 536; /* it was hidden and is back */
+        display_seen = box->frames;
+    }
+    if (config.hud && r + g + b > 60) { /* shadows stay dark */
+        u32 n = new_colour(config.hud, r | g << 8 | b << 16);
+        r = n & 255;
+        g = n >> 8 & 255;
+        b = n >> 16 & 255;
+    }
+    to[0] = r;
+    to[1] = g;
+    to[2] = b;
+    to[3] = alpha;
+    return to;
+}
+
+/* The pause menu: every colour becomes another one, and the same everywhere. It stays as bright as it was, because that is how
+ * the menu shows what is selected. Shadows and other dark things stay as they are. */
+static u32 menu_colour(u32 was) {
+    u32 red = was & 255, green = was >> 8 & 255, blue = was >> 16 & 255, most = red > green ? red : green, n;
+    if (most < blue)
+        most = blue;
+    if (!config.menu || !PAUSED || most < 100)
+        return was;
+    n = new_colour(config.menu, (was & 0xF0F0F0) + 900) | 0x505050; /* letters have to be readable */
+    return (n & 255) * most / 255 | ((n >> 8 & 255) * most / 255) << 8 | ((n >> 16 & 255) * most / 255) << 16;
+}
+
+static u8 *put_colour(u8 *to, u32 n, u32 alpha) {
+    to[0] = n & 255;
+    to[1] = n >> 8 & 255;
+    to[2] = n >> 16 & 255;
+    to[3] = alpha;
+    return to;
+}
+
+/* In front of the functions that choose the colour of a text and draw a rectangle: the colour, or another one while the menu is
+ * open. */
+const u8 *other_colour(const u8 *colour) {
+    static u8 made[4];
+    u32 was = colour[0] | colour[1] << 8 | colour[2] << 16, n = menu_colour(was);
+    return n == was ? colour : put_colour(made, n, colour[3]);
+}
+
+/* In place of the colour constructor for the bar of a loading screen. No frames pass while the game loads: a rainbow moves with
+ * the bar, and other colours are new ones with every loading. */
+u8 *bar_colour(u8 *to, u32 red, u32 green, u32 blue, u32 alpha) {
+    static u32 loading, drawn, turn;
+    u32 r = red & 255, g = green & 255, b = blue & 255, most = r > g ? r : g, n = r | g << 8 | b << 16;
+    if (most < b)
+        most = b;
+    if (!config.menu || !most)
+        return put_colour(to, n, alpha);
+    if (!drawn || loading != box->frames) {
+        u32 ticks; /* the processor's clock: a disc that was just started has no other chance */
+        __asm__ volatile("mfc0 %0, $9" : "=r"(ticks));
+        turn = mix(ticks);
+        loading = box->frames;
+    }
+    drawn++;
+    if (config.menu == COLOUR_RAINBOW)
+        n = colour_of((turn + drawn * 8 + mix(n) % 512) % 1536);
+    else
+        n = colour_of(((config.menu == COLOUR_RELOAD ? turn : config.seed_mark) + mix(n)) % 1536);
+    if (most < 100) /* the part that is still empty stays dark */
+        n = n >> 2 & 0x3F3F3F;
+    return put_colour(to, n, alpha);
+}
+
+u32 blip_colour(s32 colour, u32 bright) {
+    u32 n, was = game_blip_colour(colour, bright);
+    if (!config.markers)
+        return was;
+    n = new_colour(config.markers, colour + 100);
+    if (!(bright & 255))
+        n = n >> 1 & 0x7F7F7F;
+    return n << 24 | (n >> 8 & 255) << 16 | (n >> 16 & 255) << 8 | (was & 255);
+}
+
+/* Called from marker_hook: red, green and blue of a marker on the ground. */
+u32 marker_colour(u32 red, u32 green, u32 blue) {
+    u32 was = (red & 255) | (green & 255) << 8 | (blue & 255) << 16;
+    return config.markers ? new_colour(config.markers, was + 200) : was;
+}
+
+static void pickup_glow(void) {
+    u32 i, n;
+    if (!config.glow || (config.glow != COLOUR_RAINBOW && box->frames & 63))
+        return;
+    for (i = 0; i < 15; i++) {
+        n = new_colour(config.glow, i + 300);
+        GLOW[i] = n & 255;
+        GLOW[16 + i] = n >> 8 & 255;
+        GLOW[32 + i] = n >> 16 & 255;
+    }
+}
+
+/* The light of an explosion. The faint ones stay faint. */
+u32 explosion_colour(u32 red, u32 green, u32 blue) {
+    u32 most = red &= 255, n = new_colour(config.explosions, 600);
+    if (most < (green & 255))
+        most = green & 255;
+    if (most < (blue & 255))
+        most = blue & 255;
+    return (n & 255) * most / 255 | ((n >> 8 & 255) * most / 255) << 8 | ((n >> 16 & 255) * most / 255) << 16;
+}
+
+/* The lamps of the streets and the other lights of the city: each one has a colour of its own, as strong as it was. */
+u32 lamp_colour(u32 red, u32 green, u32 blue, u32 lamp) {
+    static u32 last;                /* the glow comes first, then the light it throws on people, then the one on the ground */
+    u32 most = red &= 255, n;
+    if (lamp)
+        last = lamp;
+    n = new_colour(config.lamps, last) & 0xFFFFFF;
+    if (config.lamps == COLOUR_RAINBOW)
+        n = colour_of((box->frames * config.rainbow_speed + mix(last)) % 1536);
+    if (most < (green & 255))
+        most = green & 255;
+    if (most < (blue & 255))
+        most = blue & 255;
+    return (n & 255) * most / 255 | ((n >> 8 & 255) * most / 255) << 8 | ((n >> 16 & 255) * most / 255) << 16;
+}
+
+/* Trails: the last picture shines through the new one, in the colour of the hour. Here it gets the colour of the
+ * display settings. The pictures of a rifle's scope, a death and a pager have kinds of their own and stay as they are,
+ * and so does the picture without Trails. The colour is a weak one: the pictures are multiplied with it again and again. */
+void trails(u8 *camera) {
+    u32 *light = (u32 *)(camera + 0x10000 - 0x14BC); /* red, green, blue, kind */
+    if (config.trails && TRAILS_ON && light[3] == 2) {
+        u32 n = new_colour(config.trails, 500);
+        light[0] = 40 + (n & 255) * 5 / 8;
+        light[1] = 40 + (n >> 8 & 255) * 5 / 8;
+        light[2] = 40 + (n >> 16 & 255) * 5 / 8;
+    }
+    game_trails(camera);
+}
+
+/* Cars in rainbow colours: painted white, then the material itself gets the colour. */
+static void tint(u8 **material, u32 colour) {
+    for (; *material; material++) {
+        (*material)[4] = colour & 255;
+        (*material)[5] = colour >> 8 & 255;
+        (*material)[6] = colour >> 16 & 255;
+        PAD_LOOP;
+    }
+}
+
+void paint(u8 *model, u32 first, u32 second) {
+    if (config.vehicles != COLOUR_RAINBOW) {
+        game_paint(model, first, second);
+        return;
+    }
+    game_paint(model, 1, 1); /* number 1 of the colour list is white */
+    tint((u8 **)(model + 0xF0), new_colour(COLOUR_RAINBOW, (first & 255) + 400));
+    tint((u8 **)(model + 0x158), new_colour(COLOUR_RAINBOW, (second & 255) + 700));
+}
+
+/* ------------------------------------------------------------ peds */
+/* Somebody else's voice */
+u32 ped_voice(void *audio, u8 *ped, u32 sound) {
+    volatile s16 *model = (volatile s16 *)(ped + 0x70);
+    s16 was = *model;
+    u32 result;
+    if (config.voice_table && (u16)was < 128 && !(game_is_player(ped) & 255))
+        *model = ((const u8 *)config.voice_table)[was];
+    result = game_ped_voice(audio, ped, sound);
+    *model = was;
+    return result;
+}
+
+/* The game aims every sniper rifle through the camera, so other people's rifles never fired at all. They fire like any
+ * other gun now. The game also only aims at somebody with weapons that are marked for it, and lets the rest shoot
+ * where the hand happens to point; so the mark for "aims" is set during the shot. And the rifle's place in the hand is
+ * made for the player's view: from there the shot met the shooter. It starts where the game looked from when it
+ * decided that there is nothing in the way. */
+#define AIMS(ped) (*(volatile u32 *)((ped) + 0x254))
+void beside(float *to, u8 *ped);
+u32 npc_sniper(void *weapon, u8 *shooter) {
+    float from[4];
+    u32 aims, fired;
+    if ((shooter[0x64] & 7) != 3 || game_is_player(shooter) & 255)
+        return game_sniper(weapon, shooter);
+    aims = AIMS(shooter);
+    AIMS(shooter) = aims | 1;
+    beside(from, shooter);
+    fired = game_instant_hit(weapon, shooter, from);
+    AIMS(shooter) = aims;
+    return fired;
+}
+
+/* Which file is loaded for a special character. Names are compared without looking at capital letters. */
+static u32 same(const char *a, const char *b) {
+    u32 i;
+    for (i = 0; i < 8; i++) {
+        if ((a[i] ^ b[i]) & 0xDF)
+            return 0;
+        if (!a[i])
+            return 1;
+    }
+    return 1;
+}
+
+static u32 wanted_look(void) {
+    u32 slot = config.variables ? own->slot : 0;
+    return slot < 80 ? slot : 0;
+}
+
+static u32 worn;    /* the look whose body was loaded last */
+
+const char *disguise(const char *name) {
+    const struct swap *swap = (const struct swap *)config.swap_table;
+    u32 i;
+    for (i = 0; i < config.swap_count; i++, swap++) {
+        if (same(swap->name, name))
+            return swap->file;
+    }
+    if (config.looks) {
+        const struct look *look = (const struct look *)swap + wanted_look();
+        if (same(name, "PLAYERH"))
+            return look->head;
+        /* '*': the name change_look() gives, and which a save made then keeps */
+        if (name[0] == '*' || same(name, "PLAYER") || same(name, "PLAYERP") || same(name, "PLAYERX")) {
+            worn = wanted_look();
+            return look->body;
+        }
+    }
+    return name;
+}
+
+/* People from the street in the parts of the story's characters. The original only finds the files of the latter by name, so for
+ * the others the file of the ordinary model is taken. */
+#define MODELS ((u8 **)0x005728C0)
+#define MODEL_FILE(model) (*(u32 *)(0x005F4FCC + 16 * (model)))     /* size << 24 | place */
+static u32 street_model(const char *name) {
+    u32 i;
+    for (i = 1; i < 87; i++) {
+        if ((i < 26 || i > 29) && MODELS[i] && same(name, (const char *)MODELS[i] + 4))
+            return i;
+    }
+    return 0;
+}
+
+u32 find_person(void *directory, const char *name, u32 *place, u32 *size) {
+    u32 model = game_find_file(directory, name, place, size) ? 0 : street_model(name);
+    if (model) {
+        *place = MODEL_FILE(model) & 0xFFFFFF;
+        *size = MODEL_FILE(model) >> 24;
+    }
+    return 1;
+}
+
+/* A bug of the game (Vice City does not have it any more). Everybody who is there counts as a user of the textures of their
+ * model. There are only a few places for the people of the story, and a new name can come to such a place while somebody
+ * of the old one still stands around: right after a film the next mission begins. When that person goes, the game took them
+ * off the new one's textures. Those were thrown away while the new one was still there, and some seconds later the game
+ * hung. Now they are counted for both, and the old textures go when nobody of that place is left. */
+#define MODEL_USERS(info) (*(volatile u16 *)((info) + 0x26))
+#define MODEL_TEXTURES(info) (*(volatile s16 *)((info) + 0x28))
+#define game_clear_textures ((void (*)(u8 *info))0x002B2750)
+#define game_request_model ((void (*)(s32 model, s32 flags))0x002E1F00)
+#define game_textures_used ((void (*)(s32 textures))0x0032F130)
+#define game_textures_left ((void (*)(s32 textures))0x0032F0C0)
+static struct { u8 *info; s32 textures; u32 users; } left_over[16];
+static s32 textures_before;
+
+void place_cleared(u8 *info) {
+    textures_before = MODEL_TEXTURES(info);
+    game_clear_textures(info);
+}
+
+void place_taken(s32 model, s32 flags) {
+    u8 *info = MODELS[model];
+    u32 users = MODEL_USERS(info), i;
+    if (users && textures_before >= 0 && users < 64) {
+        for (i = 0; i < 16; i++) {
+            if (!left_over[i].users) {
+                left_over[i].info = info;
+                left_over[i].textures = textures_before;
+                left_over[i].users = users;
+                break;
+            }
+            PAD_LOOP;
+        }
+        for (i = 0; i < users; i++)
+            game_textures_used(MODEL_TEXTURES(info));
+    }
+    game_request_model(model, flags);
+}
+
+static void old_textures(void) {
+    u32 i;
+    for (i = 0; i < 16; i++) {
+        if (left_over[i].users && !MODEL_USERS(left_over[i].info)) {
+            for (; left_over[i].users; left_over[i].users--)
+                game_textures_left(left_over[i].textures);
+        }
+        PAD_LOOP;
+    }
+}
+
+/* A film hides the head of its actor and puts one there that can talk. Somebody from the street has none of those and keeps
+ * the own one. */
+u8 *own_head(void *frame, const u8 *actor) {
+    u32 model = *(const u16 *)(actor + 0x70);
+    return model >= 26 && model < 30 && street_model(disguise((const char *)MODELS[model] + 4)) ? 0 : game_first_object(frame);
+}
+
+void draw_head(u8 *head) {
+    u8 *natural = game_first_object(*(void **)(head + 0x1D0));
+    if (!natural || !(natural[2] & 4))
+        game_draw_head(head);
+}
+
+/* A new marker, a new look: the player's model gets a name nobody has, so that the mission loads it anew. */
+static void change_look(void) {
+    volatile u8 *model = *(volatile u8 **)0x005728C0;
+    const struct look *look = (const struct look *)((const struct swap *)config.swap_table + config.swap_count);
+    u32 now = wanted_look();
+    if (!config.looks || now == worn || !model)
+        return;
+    if (!same(look[now].body, look[worn].body))
+        model[4] = '*';
+    worn = now;
+}
+
+/* Police with other weapons. Only weapons whose model is loaded can be given. */
+static const u8 weapon_models[12] = {0, 172, 173, 178, 176, 171, 180, 177, 175, 181, 174, 170};
+static u32 last_weapon;
+
+static u32 pick_weapon(u32 weapon, u32 choice) {
+    static const u8 guns[12] = {2, 3, 4, 5, 6, 7, 1, 8, 9, 10, 11, 1};
+    u32 i, w;
+    if (!choice)
+        return weapon;
+    for (i = 0; i < 8; i++) {
+        w = guns[(game_rand() >> 4) % (choice == 1 ? 6 : 11)];
+        if (MODEL_STATE(weapon_models[w]) == 1)
+            return w;
+    }
+    return weapon;
+}
+
+u32 police_weapon(void *ped, u32 weapon, u32 ammunition) {
+    last_weapon = pick_weapon(weapon, config.npc_weapons);
+    return game_give_weapon(ped, last_weapon, ammunition);
+}
+
+void police_choose(void *ped, s32 slot) {
+    game_choose_weapon(ped, config.npc_weapons ? (s32)last_weapon : slot);
+}
+
+/* What people drop when they die: another weapon, with as much ammunition as the game gives with it on the street. */
+#define STREET_AMMUNITION ((const u16 *)0x003FE1A0)
+u32 weapon_drop(const u32 *where, u32 model, u32 type, u32 ammunition) {
+    u32 weapon = pick_weapon(0, 2);
+    if (weapon) {
+        model = weapon_models[weapon];
+        ammunition = STREET_AMMUNITION[weapon];
+    }
+    return game_new_pickup(where, model, type, ammunition);
+}
+
+/* The RC missions ask for another car instead of the RC Bandit; so where the Bandit itself is not loaded, that one is
+ * meant. (The dockers of "Toyminator" want the real one.) */
+#define RC_BANDIT 131
+#define WRECKED 5
+#define REMOTE_CAR (*(u8 *volatile *)0x00510384)
+void *rc_car(void *car, s32 model, u32 maker) {
+    u32 other = config.rc_car;
+    if (MODEL_STATE(RC_BANDIT) != 1 && MODEL_STATE(other) == 1)
+        model = other;
+    return game_new_car(car, model, maker);
+}
+
+/* An RC Bandit is gone when it blows up. Another car leaves a wreck, and the game would wait at it for ever. */
+static void leave_wreck(void) {
+    u8 *car = REMOTE_CAR;
+    if (config.rc_car && car && car[0x64] >> 3 == WRECKED)
+        game_end_remote();
+}
+
+static void keep_weapons_loaded(void) {
+    u32 model = 170 + box->frames / 8 % 12;
+    if (config.options & OPTION_KEEP_WEAPONS && !(box->frames & 7) && model != 179 && config.variables && own->seed
+        && !MODEL_STATE(model))
+        game_request(model, 1); /* 1 = stays in memory */
+}
+
+/* ------------------------------------------------------------ riots
+ * The game's cheat writes "enemy of everybody" into the table of the kinds of people, for good, and the table is saved.
+ * Here the table is never touched. The people who are on the street are told one by one, and told again how things
+ * stand in the table once it is over. */
+#define PED_SIZE 0x5B0
+#define PED_POOL (*(struct pool *volatile *)0x00416858)
+#define OWN_ENEMIES(kind) ((*(volatile u32 *volatile *)(0x00449820 + (kind) * 4))[6])
+#define WEATHER_PLACE (*(volatile u32 *)0x00416C8C)
+#define WEATHER_FORCED (*(volatile s16 *)0x00416C88)
+#define EVERYBODY 0xFFFFF
+#define THE_PLAYER 1
+struct pool {
+    u8 *things;
+    volatile u8 *flags;
+    s32 size;
+};
+#define MOST_PEDS 160
+static u32 riot_cheat, hate_cheat, riot_told;
+static u8 told[MOST_PEDS]; /* 1 = has been in a riot and does not walk on yet */
+
+/* in place of what the two cheats did: entered once more, they are over */
+void cheat_riot(void) {
+    riot_cheat ^= 1;
+}
+
+void cheat_hate(void) {
+    hate_cheat ^= 1;
+}
+
+static void tell_street(u32 enemies) {
+    const struct pool *pool = PED_POOL;
+    s32 i;
+    for (i = 0; pool && i < pool->size && i < MOST_PEDS; i++) {
+        u8 *ped = pool->things + i * PED_SIZE;
+        volatile u32 *mine = (volatile u32 *)(ped + 0x1C8);
+        u32 kind = *(volatile u32 *)(ped + 0x378), plan = *(volatile u32 *)(ped + 0x1A4);
+        u32 doing = *(volatile u32 *)(ped + 0x264);
+        /* only people who walk around by themselves, 1. Those of a script, 2, have their own enemies */
+        if (pool->flags[i] & 0x80 || ped[0x1A0] != 1 || kind < 4 || kind > 20) {
+            told[i] = 0;
+            continue;
+        }
+        if (enemies) {
+            *mine = enemies == EVERYBODY ? enemies : OWN_ENEMIES(kind) | enemies;
+            told[i] = 1;
+            continue;
+        }
+        if (!told[i])
+            continue;
+        *mine = OWN_ENEMIES(kind);
+        if ((plan == 7 || plan == 8) && kind != 6) { /* going after somebody. The police have reasons of their own */
+            game_forget_plan(ped);
+        } else if (doing == 1 && !ped[0x358]) {      /* stands around */
+            game_walk_on(ped, game_rand() & 7);
+            told[i] = 0;
+        } else if (doing == 5) {                     /* walks */
+            told[i] = 0;
+        }
+    }
+}
+
+static void riots(u32 state) {
+    static u32 weather_told, calming;
+    u32 place = WEATHER_PLACE & 63, weather, enemies = 0;
+    weather = state != STATE_MENU && !ON_MISSION && !FILM && WEATHER_FORCED < 0 && config.riots[place >> 5] >> (place & 31) & 1;
+    if (state == STATE_MENU)
+        riot_cheat = hate_cheat = 0;
+    else if (riot_cheat || weather || own->riot > TIMER)
+        enemies = EVERYBODY;
+    else if (hate_cheat)
+        enemies = THE_PLAYER;
+    if (weather != weather_told && state == STATE_FREE) {
+        say(weather ? "Riot weather! ~h~Everybody on the street is fighting." : "The riot is over.");
+        weather_told = weather;
+    }
+    if (enemies)
+        calming = 600;
+    if (enemies != riot_told || (calming && !(box->frames & 7))) /* new people come all the time, and nobody calms down at once */
+        tell_street(enemies);
+    if (calming)
+        calming--;
+    riot_told = enemies;
+}
+
+/* ------------------------------------------------------------ autosave
+ * File 8 is written after every mission that was passed, as soon as the player stands or drives on firm ground. */
+#define MISSIONS_PASSED (*(volatile s32 *)0x00416EC0)
+#define PLAYER_PED (*(u8 *volatile *)0x00510380)
+#define CARD 0x0067D0C0
+#define CARD_ANSWER (*(volatile s32 *)(CARD + 0xBC))
+#define CARD_FINE 0x1A
+#define AUTOSAVE_SLOT 7
+static u32 saving;
+
+/* A save in a hideout takes six hours. This one takes none. */
+void save_time(u32 minutes) {
+    if (!saving)
+        game_pass_time(minutes);
+}
+
+static u32 write_autosave(u8 *ped, u8 *car) {
+    volatile u32 *here = (volatile u32 *)(ped + 0x30), *there = (volatile u32 *)(car + 0x30);
+    volatile u8 *inside = ped + 0x358;
+    u32 x = here[0], y = here[1], z = here[2], fine;
+    saving = 1;
+    if (car) { /* the game only saves a player who is on foot */
+        here[0] = there[0];
+        here[1] = there[1];
+        here[2] = there[2];
+        *inside = 0;
+    }
+    game_read_slots(CARD, 0);
+    if (CARD_ANSWER == CARD_FINE) {
+        game_save_slot(CARD, AUTOSAVE_SLOT);
+    } else {
+        game_stop_clock();
+        game_go_on_clock();
+    }
+    fine = CARD_ANSWER == CARD_FINE;
+    if (car) {
+        here[0] = x;
+        here[1] = y;
+        here[2] = z;
+        *inside = 1;
+    }
+    saving = 0;
+    return fine;
+}
+
+static void autosave(u32 state) {
+    static s32 passed_seen, height;
+    static u32 playing, wish, firm;
+    s32 passed = MISSIONS_PASSED, change;
+    u8 *ped = PLAYER_PED, *car;
+    if (!(config.options & OPTION_AUTOSAVE))
+        return;
+    if (state == STATE_MENU) {
+        playing = wish = 0;
+        return;
+    }
+    if (playing && passed == passed_seen + 1)
+        wish = 1;
+    playing = 1;
+    passed_seen = passed;
+    if (!wish || state != STATE_FREE || own->order || !ped) {
+        firm = 0;
+        return;
+    }
+    car = ped[0x358] ? *(u8 *volatile *)(ped + 0x354) : 0;
+    change = *(volatile s32 *)((car ? car : ped) + 0x38) - height;
+    height += change;
+    /* not on a boat or a train, and not in the air */
+    if ((car && *(volatile u32 *)(car + 0x2E4)) || change > 0x8000 || change < -0x8000)
+        firm = 0;
+    else
+        firm++;
+    if (wish == 1 && firm == 30) {
+        say("Autosave: file 8. Do not remove the memory card.");
+        wish = 2;
+    } else if (wish == 2 && firm >= 60) {
+        wish = 0;
+        if (!write_autosave(ped, car))
+            say("~h~The autosave did not work. ~w~Is there a memory card with free space in slot 1?");
+    }
+}
+
+/* ------------------------------------------------------------ widescreen
+ * The picture shows more at the sides instead of less above and below. What is drawn on it keeps its shape: it gets
+ * three quarters of its width, and stays at the left, in the middle or at the right. */
+#define WIDE (*(volatile u8 *)0x00416748)   /* the game's own widescreen setting */
+#define TEXT_STYLE 0x005EB670
+#define STYLE_CENTRE (*(volatile u8 *)(TEXT_STYLE + 0x0D))
+#define STYLE_RIGHT (*(volatile u8 *)(TEXT_STYLE + 0x0E))
+/* numbers with a point, as the processor stores them; as long as they are positive they can be compared like this */
+#define F1 0x3F800000
+#define F213 0x43550000
+#define F320 0x43A00000
+#define F427 0x43D58000
+#define F639 0x441FC000
+#define AT_LEFT 0
+#define IN_MIDDLE 0x42A00000 /* 80.0 */
+#define AT_RIGHT 0x43200000  /* 160.0 */
+
+void squeeze(volatile s32 *number, u32 add); /* number * 0.75 + add */
+
+static u32 side(s32 x) {
+    return x < F213 ? AT_LEFT : x > F427 ? AT_RIGHT : IN_MIDDLE;
+}
+
+void wide_rect(volatile s32 *rect) { /* left, bottom, right, top */
+    s32 left = rect[0], right = rect[2];
+    u32 to;
+    if (!WIDE || (left <= F1 && right >= F639))
+        return;
+    if (left <= F1) {   /* the black beside a rifle scope */
+        squeeze(rect + 2, IN_MIDDLE);
+    } else if (right >= F639) {
+        squeeze(rect, IN_MIDDLE);
+    } else {
+        to = left <= F320 && right >= F320 ? IN_MIDDLE : right < F320 ? side(right) : side(left);
+        squeeze(rect, to);
+        squeeze(rect + 2, to);
+    }
+}
+
+void wide_points(s32 count, volatile s32 *points) { /* the map */
+    s32 i;
+    if (!WIDE)
+        return;
+    for (i = 0; i < count; i++)
+        squeeze(points + 2 * i, AT_LEFT);
+}
+
+static s32 text_style[4];
+
+void wide_text_begin(volatile s32 *x) {
+    volatile s32 *style = (volatile s32 *)TEXT_STYLE;
+    u32 to = STYLE_RIGHT && *x > F320 ? AT_RIGHT : side(*x);
+    text_style[0] = style[1];
+    text_style[1] = style[7];
+    text_style[2] = style[8];
+    text_style[3] = style[9];
+    if (!WIDE)
+        return;
+    squeeze(x, to);
+    squeeze(style + 1, 0);  /* width of the letters */
+    squeeze(style + 7, to); /* right border */
+    squeeze(style + 8, 0);  /* width of centred text */
+    squeeze(style + 9, to); /* left border of text on the right */
+}
+
+void wide_text_end(void) {
+    volatile s32 *style = (volatile s32 *)TEXT_STYLE;
+    style[1] = text_style[0];
+    style[7] = text_style[1];
+    style[8] = text_style[2];
+    style[9] = text_style[3];
+}
+
+/* ------------------------------------------------------------ gun shops */
+/* The first purchase only sends the location. After that the shop hands over what it sells, or by chance one of these: */
+struct gun {
+    u16 weapon, ammunition;
+    char text[36];                              /* what the player reads then */
+};
+
+/* never the same one twice in a row */
+static const struct gun *pick_gun(void) {
+    static u32 last;
+    u32 i = (game_rand() >> 4) % config.gun_count;
+    if (i == last)
+        i = (i + 1) % config.gun_count;
+    last = i;
+    return (const struct gun *)config.gun_table + i;
+}
+
+/* The model has to be loaded first, so the script hands it over. */
+static const struct gun *gun_now;
+static u32 gun_step;
+
+static void order(u32 kind, u32 value, u32 extra);
+
+static void random_gun(void) {
+    gun_now = pick_gun();
+    gun_step = 1;
+    say(gun_now->text);
+}
+
+static void hand_over(void) {
+    if (!gun_step || own->order)
+        return;
+    if (gun_step == 1) {
+        order(ITEM_WEAPON, gun_now->weapon, gun_now->ammunition);
+        gun_step = 2;
+    } else {
+        PLAYER_PED[SELECTED] = (u8)gun_now->weapon; /* here every weapon has a slot of its own */
+        gun_step = 0;
+    }
+}
+
+static u32 shop_x, shop_y;                      /* the pickup the game is looking at */
+
+/* Is the location at this place done? One that no location belongs to counts as done. */
+static u32 been_here(u32 x, u32 y) {
+    const struct place *place = (const struct place *)config.place_table;
+    u32 i;
+    for (i = 0; i < config.place_count; i++, place++) {
+        if (place->x == x && place->y == y)     /* without the mark, buying it is no check of this seed */
+            return !(place->check & LOGO) || VARIABLES[config.check_variables + ((place->check & 0xFFFF) >> 5)] >> (place->check & 31) & 1;
+        PAD_LOOP;
+    }
+    return 1;
+}
+
+/* The player has paid for something that lies in a shop. Returns 0 if the game shall hand over the weapon itself. */
+u32 shop_goods(u32 model) {
+    u32 ours = config.variables && own->seed == (s32)config.seed_mark, got;
+    if (ours && config.options & OPTION_FIRST_BUY && !been_here(shop_x, shop_y)) {
+        game_sound(SOUNDS, BOUGHT, model - FIRST_MODEL);
+        return 1;
+    }
+    got = game_goods(model);                 /* body armour and the like */
+    if (!got && ours && config.gun_count) {
+        random_gun();
+        game_sound(SOUNDS, BOUGHT, model - FIRST_MODEL);
+        return 1;
+    }
+    return got;
+}
+
+/* what the logo needs from the game, see logo.h */
+#define LOGO_RENDERWARE
+#define SCREEN_NEAR (*(volatile u32 *)0x003EF2D0)
+#define SCREEN_FAR (*(volatile u32 *)0x003EF2D4)
+#define CLIP_NEAR (*(volatile u32 *)0x00415D10)
+#define CLIP_FAR (*(volatile u32 *)0x00415D14)
+#define game_screen(from, to, wide, high) ((u32 (*)(const u32 *, u32 *, u32 *, u32 *, u32))0x0018DF90)(from, to, wide, high, 1)
+#define game_fan ((void (*)(u32 kind, const void *points, u32 count))0x00128B98)
+#define game_draw_state ((void (*)(u32 state, u32 value))0x00128AE8)
+#define game_draw_lights ((void (*)(void))0x002C0840)
+#define ENTITY_FLAGS 0x64
+#define ENTITY_SEEN 0x40000
+#define LOGO_PICKUPS ((const volatile struct pickup *)0x00671460)
+#define LOGO_PICKUP_COUNT 336
+#define LOGO_OBJECT object
+#define LOGO_EXTRA 0
+#define LOGO_SAME_HEIGHT 1
+#define LOGO_REAL(n) (n)
+#define LOGO_CHECKS VARIABLES
+#define LOGO_OURS (config.variables && own->seed == (s32)config.seed_mark)
+#define LOGO_PLAYER (PLAYER_PED + 0x30)
+#define LOGO_SOLD (p->type == 1)
+#define LOGO_SOLD_OUT (p->type == 6)             /* the sign that says so, in the same place */
+#define GAME_GROUND 0x002A5970                 /* x, y, z, was there any?, what is it: how high the ground is */
+#include "logo.h"
+
+/* "Loading..." while the picture stays black, in the font of the game's titles */
+#define FADE_COLOUR (*(volatile u8 *)0x00415d1c | *(volatile u8 *)0x00415d20 | *(volatile u8 *)0x00415d24)
+#define SIGN_DARK ((FADE & 0x7FFFFFFF) >= 0x437E0000u)     /* 254.0 */
+#define SIGN_AFTER_FADE 0x002CE5C0
+#define SIGN_FILM (FILM && *(volatile u32 *)0x00417090) /* the film has begun: the titles of the intro are on black, too */
+#define SIGN_STYLE() (plainly(0x002CC5F0, 0), plainly(0x002CC580, 0), plainly(0x002CC4C0, 0), plainly(0x002CC520, 0), \
+                      with_points(0x002CC4A0, 0, 0, 0), plainly(0x002CC500, 0), plainly(0x002CC4B0, 2), \
+                      with_points(0x002CC700, 0x3F800000u, 0x3FB33333u, 0))
+#define SIGN_COLOUR(rgba) ((void (*)(const u32 *))0x002CC630)(&(rgba))
+#define SIGN_RGB 0xFFFFFFu
+#define SIGN_PRINT 0x002CD3D0
+#define SIGN_LETTER u16
+#define SIGN_X 0x44180000u      /* 608 */
+#define SIGN_Y 0x41D00000u      /* 26 */
+#define SIGN_DONE() plainly(0x002CC4E0, 0)
+#include "sign.h"
+
+/* ------------------------------------------------------------ locations */
+u32 pickup_update(struct pickup *p) {
+    u32 x = p->x, y = p->y, type = p->type, i, got;
+    s32 money = MONEY;
+    const struct place *place = (const struct place *)config.place_table;
+    shop_x = x;
+    shop_y = y;
+    got = game_pickup(p);
+    if (!got || !config.variables || own->seed != (s32)config.seed_mark)
+        return got;
+    if (type == PACKAGE && config.options & OPTION_NO_PACKAGE_MONEY)
+        MONEY = money;
+    for (i = 0; i < config.place_count; i++, place++) {
+        if (place->x == x && place->y == y)
+            VARIABLES[config.check_variables + ((place->check & 0xFFFF) >> 5)] |= 1 << (place->check & 31);
+        PAD_LOOP;
+    }
+    return got;
+}
+
+static void find_checks(void) {
+    static u32 bits[CHECK_WORDS];
+    const struct check *check = (const struct check *)config.check_table;
+    u32 i;
+    for (i = 0; i < CHECK_WORDS; i++) {
+        bits[i] = VARIABLES[config.check_variables + i];
+        PAD_LOOP;
+    }
+    for (i = 0; i < config.check_count; i++, check++) {
+        if (check->variable && VARIABLES[check->variable] >= check->least)
+            bits[i >> 5] |= 1u << (i & 31);
+        PAD_LOOP;
+    }
+    for (i = 0; i < CHECK_WORDS; i++) {
+        VARIABLES[config.check_variables + i] = bits[i];    /* the counters of the side jobs start again with the next one */
+        box->checks[i] = bits[i];
+        PAD_LOOP;
+    }
+}
+
+/* ------------------------------------------------------------ items */
+static u32 alive_seen, alive_rest, was_dead, kill_rest;
+
+static u32 look(void) {
+    if (!config.variables || !own->seed)
+        return STATE_MENU;
+    if ((u32)own->alive != alive_seen) {
+        alive_seen = own->alive;
+        alive_rest = 8;
+    } else if (alive_rest) {
+        alive_rest--;
+    }
+    if (!alive_rest || FILM || NO_CONTROL || FADE & 0x7FFFFFFF)
+        return STATE_BUSY;
+    return ON_MISSION ? STATE_MISSION : STATE_FREE;
+}
+
+static void order(u32 kind, u32 value, u32 extra) {
+    own->value = value;
+    own->extra = extra;
+    if (kind == ITEM_WEAPON && value < 12)
+        own->model = weapon_models[value];
+    own->order = kind;
+}
+
+/* ------------------------------------------------------------ what waits
+ * Health, armour and weapons that come while there is no room for them are not wasted: they wait, in the script's own
+ * variables like everything else, and are saved with the game. Health and armour come as soon as half of them is of use,
+ * a weapon as soon as nothing else is in its place. */
+#define HEALTH_OF(ped) (*(const volatile s32 *)((ped) + 0x300))   /* floats; of two that are not negative the larger one */
+#define ARMOUR_OF(ped) (*(const volatile s32 *)((ped) + 0x304))   /* is the larger number as well */
+#define FLOAT_50 0x42480000
+#define MOST_HEALTH (100)
+
+static u32 room_for_health(const u8 *ped) {
+    s32 health = HEALTH_OF(ped);
+    return health > 0 && health <= FLOAT_50;
+}
+
+static u32 room_for_armour(const u8 *ped) {
+    return HEALTH_OF(ped) > 0 && ARMOUR_OF(ped) <= FLOAT_50;
+}
+
+/* Health or armour has come. Returns 0 if it has to wait. */
+static u32 hold(u32 kind) {
+    const u8 *ped = PLAYER_PED;
+    u32 waits;
+    if (kind == ITEM_HEALTH) {
+        waits = own->held_health++;
+        return waits || (ped && room_for_health(ped)); /* what waits already was announced once */
+    }
+    waits = own->held_armour++;
+    return waits || (ped && room_for_armour(ped));
+}
+
+static void hand_out(void) {
+    const u8 *ped = PLAYER_PED;
+    if (own->order || own->dead || !ped)
+        return;
+    if (own->held_health > 0 && room_for_health(ped)) {
+        own->held_health--;
+        order(ITEM_HEALTH, MOST_HEALTH, 0);
+    } else if (own->held_armour > 0 && room_for_armour(ped)) {
+        own->held_armour--;
+        order(ITEM_ARMOUR, 100, 0);
+    }
+}
+
+static void take_item(void) {
+    u32 kind = box->item_kind, value = box->item_value, waits = 0;
+    if (box->item_put != (u32)own->items + 1 || own->order)
+        return;
+    if (kind == ITEM_ADD)
+        VARIABLES[value]++;
+    else if (kind == ITEM_SET)
+        VARIABLES[value] = 1;
+    else if (kind == ITEM_RIOT)
+        own->riot = TIMER + (s32)value * 1000;
+    else if (kind == ITEM_HEALTH || kind == ITEM_ARMOUR)
+        waits = !hold(kind);
+    else if (kind)
+        order(kind, value, box->item_extra);
+    say(box->item_text);
+    if (waits && box->item_text[0])
+        say("It waits until you have room for it.");
+    own->items++; /* stands in the same variables, so it is saved and loaded together with what it gave */
+}
+
+/* The game reads a file once to add it all up before it loads it, when it starts and in the menu. This stands where it
+ * looks at the first part, and spoils the sum if the file was made with another seed or with another build of this one:
+ * such a file counts as unreadable, so that a new game starts. */
+#define FILE_PART 0x004FAD80                    /* the part that was read last */
+#define FILE_SUM (*(volatile u32 *)0x0041703C)
+#define FILE_SCRIPT 0x00524353u                 /* "SCR", in front of the script's variables */
+static u32 foreign_save, wide_known;
+
+void save_check(u32 *to, const u32 *from) {
+    const volatile u32 *script = (const volatile u32 *)(FILE_PART + 0xB4);
+    u32 place = 3 + config.variables;
+    *to = *from;
+    wide_known = 0;
+    foreign_save = script[0] != FILE_SCRIPT || script[2] < (place + 9) * 4 || script[place + 1] != config.seed_mark
+        || script[place + 11] != config.layout; /* own->seed, own->layout */
+    if (foreign_save)
+        FILE_SUM = FILE_SUM + 1;
+}
+
+/* Widescreen is what the player chose in the menu. It is saved with the game, and comes back with it. The client has the
+ * emulator show the picture in the same shape. */
+static void widescreen(u32 state) {
+    static s32 last;
+    u32 passed = TIMER - last;
+    last = TIMER;
+    if (state == STATE_MENU || passed > 5000) { /* another game was loaded */
+        wide_known = 0;
+    }
+    if (state != STATE_MENU) {
+        if (wide_known)
+            own->wide = (WIDE != 0) + 1;
+        else if (own->wide)
+            WIDE = own->wide - 1;
+        wide_known = 1;
+    }
+    box->wide = WIDE != 0;
+}
+
+static u32 run(void) {
+    u32 now = look();
+    if (now != STATE_MENU && own->seed == (s32)config.seed_mark) {
+        own->layout = config.layout;
+        hand_over();
+        if (now >= STATE_FREE) {
+            if (kill_rest) {
+                kill_rest--;
+            } else if (box->kill_put != box->kill_got && !own->order) {
+                order(ITEM_KILL, 0, 0); /* and again later if the player got away with it */
+                kill_rest = 150;
+            }
+            take_item();
+            hand_out();
+            show_messages();
+        }
+        if (own->dead && !was_dead) { /* a death that was sent here is not sent back */
+            if (box->kill_put != box->kill_got)
+                box->kill_got = box->kill_put;
+            else
+                box->deaths++;
+        }
+        was_dead = own->dead;
+        find_checks();
+        widescreen(now);
+        box->goal = own->goal;
+        box->mission = own->slot;
+    }
+    if (now == STATE_MENU)
+        widescreen(now);
+    if (foreign_save && now == STATE_FREE) {
+        foreign_save = 0;
+        say("The save on the memory card belongs to ~h~another seed~w~ or version. It was not loaded.");
+    }
+    if (box->text_put != box->text_got) {
+        if (!box->text_style || now == STATE_MENU) {
+            say(box->text);
+            box->text_got = box->text_put;
+        } else if (!(FILM || FADE & 0x7FFFFFFF) && put_note()) {
+            box->text_got = box->text_put;
+        }
+    }
+    box->state = now;
+    box->save_seed = now == STATE_MENU ? 0 : own->seed;
+    box->items = now == STATE_MENU ? 0 : own->items;
+    box->refreshed++;
+    return now;
+}
+
+/* ------------------------------------------------------------ random vehicles for races and side missions, patching/rides.py
+ * The script asks for a random vehicle with the number of a list, as a negative number in own->pick. The one the player
+ * sits in is no change, so it is not taken.
+ *
+ * A course that starts with a vehicle in its parking space starts with any vehicle of that type: own->parked is the sign
+ * of that space while the player sits in a vehicle he got into right there, and 0 everywhere else. */
+struct spot {
+    s32 x, y, z;        /* in sixteenths */
+    u16 reach;
+    u16 model;          /* what the original parks there */
+    u16 sign;           /* what the script wants to see in own->parked */
+    u8 takes;           /* the list of what counts as well */
+    u8 drive_in;        /* 1 = with the original model it is enough to be there, as in the original */
+};
+
+static u8 *own_car(void) {
+    const volatile u8 *ped = PLAYER_PED;
+    return ped && ped[0x358] ? *(u8 *const volatile *)(ped + 0x354) : 0;
+}
+
+static const u16 *ride_list(u32 n) {
+    const u16 *list = (const u16 *)config.ride_table;
+    while (--n) {
+        list += 1 + list[0];
+        PAD_LOOP;
+    }
+    return list;
+}
+
+static u32 is_listed(u32 n, u32 model) {
+    const u16 *list = ride_list(n);
+    u32 i = list[0];
+    while (i) {
+        if (list[i--] == model)
+            return 1;
+        PAD_LOOP;
+    }
+    return 0;
+}
+
+static u32 close_by(u32 f, s32 to, s32 reach) {
+    u32 less = 146 - (f >> 23 & 255), m = less > 31 ? 0 : ((f & 0x7FFFFF) | 0x800000) >> less;     /* no floating point here */
+    s32 way = ((s32)f < 0 ? -(s32)m : (s32)m) - to;
+    return way < reach && -way < reach;
+}
+
+static void rides(void) {
+    static u32 inside;
+    const struct spot *spot = (const struct spot *)config.spot_table;
+    const u8 *car = own_car();
+    const volatile u32 *at;
+    const u16 *list;
+    u32 boarded = car && !inside, always = 0, found = 0, model, n;
+    inside = car != 0;
+    if (!config.ride_table)
+        return;
+    if (own->pick < 0) {
+        list = ride_list(-own->pick);
+        do
+            model = list[1 + game_rand() % list[0]];
+        while (car && model == *(const volatile u16 *)(car + ENTITY_MODEL));
+        own->pick = model;
+    }
+    if (!car || ON_MISSION) {
+        own->parked = 0;
+        return;
+    }
+    model = *(const volatile u16 *)(car + ENTITY_MODEL);
+    at = (const volatile u32 *)(car + 0x30);
+    for (n = config.spot_count; n; n--, spot++) {
+        u32 driven = spot->drive_in && spot->model == model;
+        always |= driven;
+        if ((driven || (boarded && is_listed(spot->takes, model))) && close_by(at[0], spot->x, spot->reach) && close_by(at[1], spot->y, spot->reach)
+            && close_by(at[2], spot->z, 64))
+            found = spot->sign;
+    }
+    if (boarded || always)
+        own->parked = found;
+}
+
+void frame(void) {
+    u32 i, now;
+    if (box->magic != MAILBOX_MAGIC) {
+        for (i = 0; i < sizeof box->seed; i++) {
+            box->seed[i] = config.seed[i];
+            PAD_LOOP;
+        }
+        box->seed_mark = config.seed_mark;
+        box->version = MAILBOX_VERSION;
+        box->magic = MAILBOX_MAGIC;
+    }
+    box->frames++;
+    if (PAUSED) {
+        if (!was_paused)
+            display_turn += 500 + game_rand() % 536;
+        display_seen = box->frames; /* behind the menu the display has the menu's new colours */
+    }
+    was_paused = PAUSED;
+    now = run();
+    old_textures();
+    riots(now);
+    autosave(now);
+    pickup_glow();
+    keep_weapons_loaded();
+    change_look();
+    leave_wreck();
+    rides();
+    game_process();
+}
+
+/* The colours of the items in our messages, by kind: important, useful, junk, trap. The games' own codes for colours are
+ * other ones in every game, so the letters ] ^ _ ` get these; no game uses them between two ~. */
+const u32 kind_colours[4] = {0xFFFF78C0, 0xFFFF9050, 0xFFE8E800, 0xFF4555FF};
+
+/* ------------------------------------------------------------ hooks written by hand
+ * marker_hook stands in front of C3dMarkers::PlaceMarker, whose floating point arguments have to survive.
+ *
+ * npc_rocket builds the flight direction of a rocket somebody else than the player fires. The original turned the
+ * rocket around its own axis instead of up and down. In: s3 shooter, sp+0xb0 start. Out: the matrix at sp+0x60. */
+__asm__(
+    ".set push\n.set noreorder\n.set noat\n.set hardfloat\n"
+    ".globl marker_hook\nmarker_hook:\n"
+    "addiu $sp, $sp, -0x60\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $5, 0x10($sp)\nsd $6, 0x18($sp)\nsd $10, 0x20($sp)\nsd $11, 0x28($sp)\n"
+    "swc1 $f12, 0x30($sp)\nswc1 $f13, 0x34($sp)\nswc1 $f14, 0x38($sp)\n"
+    "move $4, $7\nmove $5, $8\n"
+    "jal marker_colour\nmove $6, $9\n"
+    "andi $7, $2, 0xff\nsrl $8, $2, 8\nandi $8, $8, 0xff\nsrl $9, $2, 16\nandi $9, $9, 0xff\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $5, 0x10($sp)\nld $6, 0x18($sp)\nld $10, 0x20($sp)\nld $11, 0x28($sp)\n"
+    "lwc1 $f12, 0x30($sp)\nlwc1 $f13, 0x34($sp)\nlwc1 $f14, 0x38($sp)\n"
+    "j 0x00319790\naddiu $sp, $sp, 0x60\n"
+
+    /* in front of CCoronas::RegisterCorona for explosions: a1 to a3 are red, green and blue; what stands on the stack stays */
+    ".globl explosion_corona\nexplosion_corona:\n"
+    "addiu $sp, $sp, -0x60\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $8, 0x10($sp)\nsd $9, 0x18($sp)\nsd $10, 0x20($sp)\nsd $11, 0x28($sp)\n"
+    "swc1 $f12, 0x30($sp)\nswc1 $f13, 0x34($sp)\nswc1 $f14, 0x38($sp)\n"
+    "move $4, $5\nmove $5, $6\n"
+    "jal explosion_colour\nmove $6, $7\n"
+    "andi $5, $2, 0xff\nsrl $6, $2, 8\nandi $6, $6, 0xff\nsrl $7, $2, 16\nandi $7, $7, 0xff\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $8, 0x10($sp)\nld $9, 0x18($sp)\nld $10, 0x20($sp)\nld $11, 0x28($sp)\n"
+    "lwc1 $f12, 0x30($sp)\nlwc1 $f13, 0x34($sp)\nlwc1 $f14, 0x38($sp)\n"
+    "j 0x002bff10\naddiu $sp, $sp, 0x60\n"
+    /* in front of CPointLights::AddLight for explosions: f13 to f15 are red, green and blue from 0 to 1 */
+    ".globl explosion_light\nexplosion_light:\n"
+    "addiu $sp, $sp, -0x40\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $5, 0x10($sp)\nsd $6, 0x18($sp)\nsd $7, 0x20($sp)\nsd $8, 0x28($sp)\n"
+    "swc1 $f12, 0x30($sp)\n"
+    "li $4, 0xff\nmove $5, $4\n"
+    "jal explosion_colour\nmove $6, $4\n"
+    "andi $3, $2, 0xff\nmtc1 $3, $f13\nsrl $3, $2, 8\nandi $3, $3, 0xff\nmtc1 $3, $f14\n"
+    "srl $3, $2, 16\nandi $3, $3, 0xff\nmtc1 $3, $f15\nlui $3, 0x3b80\nmtc1 $3, $f0\nnop\n"  /* 1/256 */
+    "cvt.s.w $f13, $f13\ncvt.s.w $f14, $f14\ncvt.s.w $f15, $f15\n"
+    "mul.s $f13, $f13, $f0\nmul.s $f14, $f14, $f0\nmul.s $f15, $f15, $f0\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $5, 0x10($sp)\nld $6, 0x18($sp)\nld $7, 0x20($sp)\nld $8, 0x28($sp)\n"
+    "lwc1 $f12, 0x30($sp)\n"
+    "j 0x002cbff0\naddiu $sp, $sp, 0x40\n"
+
+    /* in front of CCoronas::RegisterCorona for lamps: a0 is the lamp, a1 to a3 are red, green and blue */
+    ".globl lamp_corona\nlamp_corona:\n"
+    "addiu $sp, $sp, -0x60\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $8, 0x10($sp)\nsd $9, 0x18($sp)\nsd $10, 0x20($sp)\nsd $11, 0x28($sp)\n"
+    "swc1 $f12, 0x30($sp)\nswc1 $f13, 0x34($sp)\nswc1 $f14, 0x38($sp)\n"
+    "move $3, $4\nmove $4, $5\nmove $5, $6\nmove $6, $7\n"
+    "jal lamp_colour\nmove $7, $3\n"
+    "andi $5, $2, 0xff\nsrl $6, $2, 8\nandi $6, $6, 0xff\nsrl $7, $2, 16\nandi $7, $7, 0xff\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $8, 0x10($sp)\nld $9, 0x18($sp)\nld $10, 0x20($sp)\nld $11, 0x28($sp)\n"
+    "lwc1 $f12, 0x30($sp)\nlwc1 $f13, 0x34($sp)\nlwc1 $f14, 0x38($sp)\n"
+    "j 0x002bff10\naddiu $sp, $sp, 0x60\n"
+    /* in front of CPointLights::AddLight for lamps: f13 to f15 are red, green and blue from 0 to 1 */
+    ".globl lamp_light\nlamp_light:\n"
+    "addiu $sp, $sp, -0x40\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $5, 0x10($sp)\nsd $6, 0x18($sp)\nsd $7, 0x20($sp)\nsd $8, 0x28($sp)\n"
+    "swc1 $f12, 0x30($sp)\n"
+    "lui $3, 0x437f\nmtc1 $3, $f0\nnop\n"      /* 255 */
+    "mul.s $f13, $f13, $f0\nmul.s $f14, $f14, $f0\nmul.s $f15, $f15, $f0\n"
+    "cvt.w.s $f13, $f13\ncvt.w.s $f14, $f14\ncvt.w.s $f15, $f15\n"
+    "mfc1 $4, $f13\nmfc1 $5, $f14\nmfc1 $6, $f15\n"
+    "jal lamp_colour\nmove $7, $0\n"
+    "andi $3, $2, 0xff\nmtc1 $3, $f13\nsrl $3, $2, 8\nandi $3, $3, 0xff\nmtc1 $3, $f14\n"
+    "srl $3, $2, 16\nandi $3, $3, 0xff\nmtc1 $3, $f15\nlui $3, 0x3b80\nmtc1 $3, $f0\nnop\n"  /* 1/256 */
+    "cvt.s.w $f13, $f13\ncvt.s.w $f14, $f14\ncvt.s.w $f15, $f15\n"
+    "mul.s $f13, $f13, $f0\nmul.s $f14, $f14, $f0\nmul.s $f15, $f15, $f0\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $5, 0x10($sp)\nld $6, 0x18($sp)\nld $7, 0x20($sp)\nld $8, 0x28($sp)\n"
+    "lwc1 $f12, 0x30($sp)\n"
+    "j 0x002cbff0\naddiu $sp, $sp, 0x40\n"
+    /* in front of CShadows::StoreStaticShadow for the light of lamps on the ground: a0 is the lamp, t1 to t3 are red, green, blue */
+    ".globl lamp_ground\nlamp_ground:\n"
+    "addiu $sp, $sp, -0x60\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $5, 0x10($sp)\nsd $6, 0x18($sp)\nsd $7, 0x20($sp)\nsd $8, 0x28($sp)\n"
+    "swc1 $f12, 0x30($sp)\nswc1 $f13, 0x34($sp)\nswc1 $f14, 0x38($sp)\nswc1 $f15, 0x3c($sp)\n"
+    "swc1 $f16, 0x40($sp)\nswc1 $f17, 0x44($sp)\nswc1 $f18, 0x48($sp)\nswc1 $f19, 0x4c($sp)\n"
+    "move $7, $4\nmove $4, $9\nmove $5, $10\n"
+    "jal lamp_colour\nmove $6, $11\n"
+    "andi $9, $2, 0xff\nsrl $10, $2, 8\nandi $10, $10, 0xff\nsrl $11, $2, 16\nandi $11, $11, 0xff\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $5, 0x10($sp)\nld $6, 0x18($sp)\nld $7, 0x20($sp)\nld $8, 0x28($sp)\n"
+    "lwc1 $f12, 0x30($sp)\nlwc1 $f13, 0x34($sp)\nlwc1 $f14, 0x38($sp)\nlwc1 $f15, 0x3c($sp)\n"
+    "lwc1 $f16, 0x40($sp)\nlwc1 $f17, 0x44($sp)\nlwc1 $f18, 0x48($sp)\nlwc1 $f19, 0x4c($sp)\n"
+    "j 0x00189660\naddiu $sp, $sp, 0x60\n"
+
+    ".globl beside\nbeside:\n" /* 0.5 m to the right of the middle of a person, 0.6 m higher */
+    "lui $2, 0x3f00\nmtc1 $2, $f3\nlui $2, 0x3f1a\nmtc1 $2, $f4\n"
+    "lwc1 $f0, 0($5)\nlwc1 $f1, 4($5)\nmul.s $f0, $f0, $f3\nmul.s $f1, $f1, $f3\n"
+    "lwc1 $f2, 0x30($5)\nadd.s $f0, $f0, $f2\nswc1 $f0, 0($4)\n"
+    "lwc1 $f2, 0x34($5)\nadd.s $f1, $f1, $f2\nswc1 $f1, 4($4)\n"
+    "lwc1 $f2, 0x38($5)\nadd.s $f2, $f2, $f4\njr $ra\nswc1 $f2, 8($4)\n"
+
+    ".globl npc_rocket\nnpc_rocket:\n"
+    "lw $2, 0x4b8($19)\n"
+    "lwc1 $f1, 0xb0($sp)\nlwc1 $f2, 0xb4($sp)\nlwc1 $f3, 0xb8($sp)\n"
+    "swc1 $f1, 0x90($sp)\nswc1 $f2, 0x94($sp)\n"
+    "beqz $2, 1f\nswc1 $f3, 0x98($sp)\n"
+    "lwc1 $f4, 0x30($2)\nlwc1 $f5, 0x34($2)\nlwc1 $f6, 0x38($2)\n"
+    "sub.s $f4, $f4, $f1\nsub.s $f5, $f5, $f2\nsub.s $f6, $f6, $f3\n"
+    "mul.s $f7, $f4, $f4\nmul.s $f8, $f5, $f5\nadd.s $f7, $f7, $f8\n"  /* f7: distance along the ground, squared */
+    "lui $3, 0x3f80\nmtc1 $3, $f9\nnop\nc.olt.s $f7, $f9\nnop\nbc1f 2f\nnop\n"
+    "1:\n" /* nobody to aim at, or too close: straight ahead */
+    "lwc1 $f4, 0x10($19)\nlwc1 $f5, 0x14($19)\nmtc1 $0, $f6\n"
+    "mul.s $f7, $f4, $f4\nmul.s $f8, $f5, $f5\nadd.s $f7, $f7, $f8\n"
+    "2:\n"
+    "mul.s $f8, $f6, $f6\nadd.s $f8, $f8, $f7\n"
+    ".word 0x460701c4\n.word 0x46080204\n" /* sqrt.s $f7, $f7 and sqrt.s $f8, $f8: the PS2 writes them in its own way */
+    "div.s $f1, $f5, $f7\nneg.s $f2, $f4\ndiv.s $f2, $f2, $f7\n"   /* right: across the direction, level */
+    "div.s $f4, $f4, $f8\ndiv.s $f5, $f5, $f8\ndiv.s $f6, $f6, $f8\n" /* forward */
+    "swc1 $f1, 0x60($sp)\nswc1 $f2, 0x64($sp)\nsw $0, 0x68($sp)\n"
+    "swc1 $f4, 0x70($sp)\nswc1 $f5, 0x74($sp)\nswc1 $f6, 0x78($sp)\n"
+    "mul.s $f7, $f2, $f6\nswc1 $f7, 0x80($sp)\n"
+    "mul.s $f7, $f1, $f6\nneg.s $f7, $f7\nswc1 $f7, 0x84($sp)\n"
+    "mul.s $f7, $f1, $f5\nmul.s $f8, $f2, $f4\nsub.s $f7, $f7, $f8\n"
+    "jr $ra\nswc1 $f7, 0x88($sp)\n"
+    ".globl squeeze\nsqueeze:\n"
+    "lwc1 $f0, 0($4)\nlui $2, 0x3f40\nmtc1 $2, $f1\nnop\nmul.s $f0, $f0, $f1\nmtc1 $5, $f1\nnop\nadd.s $f0, $f0, $f1\n"
+    "jr $ra\nswc1 $f0, 0($4)\n"
+
+    ".globl wide_camera\nwide_camera:\n" /* 4/3 of the picture's width */
+    "lui $2, 0x3faa\nori $2, $2, 0xaaab\nmtc1 $2, $f0\nnop\n"
+    "j 0x00183af0\nmul.s $f12, $f12, $f0\n"
+
+    ".globl wide_planes\nwide_planes:\n" /* what stands at the sides is no longer out of sight */
+    "lui $1, 0x41\nlbu $1, 0x6748($1)\nbeqz $1, 1f\nmov.s $f4, $f20\n"
+    "lui $1, 0x3f40\nmtc1 $1, $f1\nnop\nmul.s $f4, $f20, $f1\n"
+    "1:\njr $ra\nswc1 $f4, 0x3c8($sp)\n"
+
+    ".globl wide_sprite\nwide_sprite:\n" /* lights and smoke keep their shape; f0 width, f1 factor, s2 where it goes */
+    "lui $1, 0x41\nlbu $1, 0x6748($1)\nbeqz $1, 1f\nmul.s $f0, $f0, $f1\n"
+    "lui $1, 0x3f40\nmtc1 $1, $f1\nnop\nmul.s $f0, $f0, $f1\n"
+    "1:\njr $ra\nswc1 $f0, 0($18)\n"
+
+    ".globl wide_scope\nwide_scope:\n" /* the sight of the rocket launcher, in the middle: f12 its middle, f15 half its width */
+    "lui $1, 0x41\nlbu $1, 0x6748($1)\nbeqz $1, 1f\nnop\n"
+    "lui $1, 0x3f40\nmtc1 $1, $f0\nlui $1, 0x42a0\nmtc1 $1, $f1\nnop\n"
+    "mul.s $f12, $f12, $f0\nmul.s $f15, $f15, $f0\nadd.s $f12, $f12, $f1\n"
+    "1:\nj 0x0018d260\nnop\n"
+
+    ".globl wide_arrow\nwide_arrow:\n" /* four corners in f12 to f19: turned pictures on the map */
+    "lui $1, 0x41\nlbu $1, 0x6748($1)\nbeqz $1, 1f\nnop\n"
+    "lui $1, 0x3f40\nmtc1 $1, $f0\nnop\n"
+    "mul.s $f12, $f12, $f0\nmul.s $f14, $f14, $f0\nmul.s $f16, $f16, $f0\nmul.s $f18, $f18, $f0\n"
+    "1:\nj 0x002d4200\nnop\n"
+
+    ".globl wide_text\nwide_text:\n"
+    "addiu $sp, $sp, -0x20\nsd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nswc1 $f12, 0x10($sp)\nswc1 $f13, 0x14($sp)\n"
+    "jal wide_text_begin\naddiu $4, $sp, 0x10\n"
+    "ld $4, 0x08($sp)\nlwc1 $f12, 0x10($sp)\n"
+    "jal 0x002cd3d0\nlwc1 $f13, 0x14($sp)\n"
+    "jal wide_text_end\nnop\n"
+    "ld $ra, 0x00($sp)\njr $ra\naddiu $sp, $sp, 0x20\n"
+
+    /* in front of a function that draws: first our own with the rectangle or the points, then the game's */
+    ".macro in_front name, ours, target, first, second\n"
+    ".globl \\name\n\\name:\n"
+    "addiu $sp, $sp, -0x40\n"
+    "sd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $5, 0x10($sp)\nsd $6, 0x18($sp)\nsd $7, 0x20($sp)\nsd $8, 0x28($sp)\nsd $9, 0x30($sp)\n"
+    "move $4, \\first\njal \\ours\nmove $5, \\second\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $5, 0x10($sp)\nld $6, 0x18($sp)\nld $7, 0x20($sp)\nld $8, 0x28($sp)\nld $9, 0x30($sp)\n"
+    "j \\target\naddiu $sp, $sp, 0x40\n"
+    ".endm\n"
+    "in_front wide_box, wide_rect, 0x002d2810, $4, $5\n"
+    "in_front wide_part, wide_rect, 0x002d42f0, $5, $5\n"
+    "in_front wide_fade, wide_rect, 0x002d4270, $5, $5\n"
+    "in_front wide_picture, wide_rect, 0x002d4370, $5, $5\n"
+    "in_front wide_mask, wide_points, 0x002d2fc0, $4, $5\n"
+    "in_front wide_map, wide_points, 0x002d3050, $4, $5\n"
+
+    ".globl own_head_hook\nown_head_hook:\n"        /* s0: the actor */
+    "j own_head\nmove $5, $16\n"
+    ".globl disguise_hook\ndisguise_hook:\n" /* s3: the name the file, and its texture, are looked up with */
+    "addiu $sp, $sp, -0x20\nsd $ra, 0x00($sp)\nsd $4, 0x08($sp)\nsd $5, 0x10($sp)\n"
+    "jal disguise\nmove $4, $19\n"
+    "move $19, $2\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\nld $5, 0x10($sp)\n"
+    "j 0x002adf40\naddiu $sp, $sp, 0x20\n"
+    /* a0 the colour of the texts from now on */
+    /* in front of the function that stops the music: the music of a film that was loaded and never begun (0x5000) waits for
+     * its start and never looks at the order to stop, and the next film waited for its end for ever. So it gets its start first */
+    ".globl stop_music\nstop_music:\n"
+    "addiu $sp, $sp, -0x10\nsd $ra, 0x00($sp)\nsd $4, 0x08($sp)\n"
+    "jal 0x00245de0\nnop\n"
+    "lui $1, 0x4e\nlw $3, -0x1100($1)\nori $2, $0, 0x5000\n"
+    "bne $3, $2, stop_now\nnop\n"
+    "jal 0x00246250\nnop\n"
+    "stop_now:\nld $4, 0x08($sp)\nld $ra, 0x00($sp)\naddiu $sp, $sp, 0x10\n"
+    "lui $2, 0x4e\nj 0x002460c8\naddiu $7, $2, -0x1100\n"
+    ".globl font_hook\nfont_hook:\n"
+    "addiu $sp, $sp, -0x10\nsd $ra, 0x00($sp)\n"
+    "jal other_colour\nnop\n"
+    "move $4, $2\n"
+    "ld $ra, 0x00($sp)\naddiu $sp, $sp, 0x10\n"
+    "addiu $sp, $sp, -0x10\nj 0x002cc638\nsd $ra, 0x00($sp)\n"
+    /* in front of the function that draws a rectangle, for the volume bars: a0 its place, a1 its colour */
+    ".globl menu_box\nmenu_box:\n"
+    "addiu $sp, $sp, -0x10\nsd $ra, 0x00($sp)\nsd $4, 0x08($sp)\n"
+    "jal other_colour\nmove $4, $5\n"
+    "ld $ra, 0x00($sp)\nld $4, 0x08($sp)\n"
+    "move $5, $2\n"
+    "j 0x002d2810\naddiu $sp, $sp, 0x10\n"
+
+    /* what stands between two ~ is no code of the game: $3 the letter, $16 where it stands */
+    ".globl kind_hook\nkind_hook:\n"
+    "addiu $2, $3, -0x5d\nsltiu $4, $2, 4\n"
+    "beqz $4, 1f\nsll $2, $2, 2\n"
+    "lui $4, %hi(kind_colours)\naddiu $4, $4, %lo(kind_colours)\n"
+    "jal 0x002cc630\naddu $4, $4, $2\n"      /* this is the text's colour now */
+    "1:\nj 0x002cc984\nlhu $3, 0($16)\n"
+    ".globl hooks_end\nhooks_end:\n"
+    ".set pop\n");
+
+/* ------------------------------------------------------------ a mistake of the original */
+/* Who looks at somebody asks for the place of his head. While the player changes clothes, he has no body for a moment, and
+ * the original reads what is left of the old one. 8-Ball does that at the end of the intro when the film is skipped late. */
+#define game_bone_place ((void (*)(u8 **who, u32 *to, u32 bone))0x002D6590)
+
+/* The controller, for the question whether a cutscene shall be skipped. In the original each press sets the clock of the
+ * cutscene back to where its camera ends, and a script that waits for a later moment waits as long as somebody presses. */
+const void *skip_pad(u32 number) {
+    static const u16 untouched[64];
+    if (((u32 (*)(void))0x00335210)())      /* the cutscene is at its end */
+        return untouched;
+    return ((const void *(*)(u32))0x00280910)(number);
+}
+
+void look_at_bone(u8 **who, u32 *to, u32 bone) {
+    const u32 *ped = (const u32 *)*who;
+    if (ped[0x60 / 4]) {
+        game_bone_place(who, to, bone);
+    } else {
+        to[0] = ped[0x30 / 4];
+        to[1] = ped[0x34 / 4];
+        to[2] = ped[0x38 / 4];
+    }
+}
+
+/* ------------------------------------------------------------ test discs only: a script presses the buttons */
+s32 pad_read(s32 port, s32 slot, u8 *data) {
+    s32 result = game_pad_read(port, slot, data);
+    u32 i, buttons = box->pad_buttons;
+    static const u8 pressure[12] = {13, 15, 12, 14, 4, 5, 6, 7, 2, 3, 0, 1}; /* the button of each pressure byte */
+    if (box->magic != MAILBOX_MAGIC || box->pad_key != PAD_KEY || port)
+        return result;
+    data[0] = 0;
+    data[1] = 0x79;
+    data[2] = (u8)~(buttons >> 8);
+    data[3] = (u8)~(buttons & 0xFF);
+    for (i = 0; i < 4; i++) {
+        data[4 + i] = box->pad_sticks[i];
+        PAD_LOOP;
+    }
+    for (i = 0; i < 12; i++) {
+        data[8 + i] = buttons >> pressure[i] & 1 ? 0xFF : 0;
+        PAD_LOOP;
+    }
+    return 32;
+}

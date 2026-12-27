@@ -1,0 +1,554 @@
+﻿# Q. What is this file?
+# A. This file contains options which allow you to configure your multiworld experience while allowing
+#    others to play how they want as well.
+#
+# Q. How do I use it?
+# A. The options in this file are weighted. This means the higher number you assign to a value, the
+#    more chances you have for that option to be chosen. For example, an option like this:
+#
+#    map_shuffle:
+#      on: 5
+#      off: 15
+#
+#    Means you have 5 chances for map shuffle to occur, and 15 chances for map shuffle to be turned
+#    off.
+#
+# Q. I've never seen a file like this before. What characters am I allowed to use?
+# A. This is a .yaml file. You are allowed to use most characters.
+#    To test if your yaml is valid or not, you can use this website:
+#        http://www.yamllint.com/
+#    You can also verify that your Archipelago options are valid at this site:
+#        https://archipelago.gg/check
+
+# Your name in-game, limited to 16 characters.
+#     {player} will be replaced with the player's slot number.
+#     {PLAYER} will be replaced with the player's slot number, if that slot number is greater than 1.
+#     {number} will be replaced with the counter value of the name.
+#     {NUMBER} will be replaced with the counter value of the name, if the counter value is greater than 1.
+name: Player{number}
+
+# Used to describe your yaml. Useful if you have multiple files.
+description: Default Grand Theft Auto III PS2 Template
+
+game: Grand Theft Auto III PS2
+requires:
+  version: 0.6.8 # Version of Archipelago required for this yaml to work as expected.
+  game:
+    Grand Theft Auto III PS2: 0.3.0 # Version of the world required for this yaml to work as expected.
+
+Grand Theft Auto III PS2:
+  ################
+  # Game Options #
+  ################
+  progression_balancing:
+    # A system that can move progression earlier, to try and prevent the player from getting stuck and bored early.
+    # 
+    # A lower setting means more getting stuck. A higher setting means less getting stuck.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 99
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-99: 0 # random value between 0 and 99
+    disabled: 0 # equivalent to 0
+    normal: 50 # equivalent to 50
+    extreme: 0 # equivalent to 99
+
+  accessibility:
+    # Set rules for reachability of your items/locations.
+    # 
+    # **Full:** ensure everything can be reached and acquired.
+    # 
+    # **Minimal:** ensure what is needed to reach your goal can be acquired.
+    full: 50
+    minimal: 0
+
+  goal:
+    # What finishes your game.
+    # 
+    # last_mission: pass the mission at the last marker of the story, Catalina's.
+    # all_missions: pass the missions at all 65 story markers.
+    last_mission: 50
+    all_missions: 0
+
+  death_link:
+    # When you die, everyone who enabled death link dies. Of course, the reverse is true too.
+    'false': 50
+    'true': 0
+
+  ############
+  # Missions #
+  ############
+  randomize_missions:
+    # Every story marker starts a random story mission, the very first one included. The markers stay where they are and
+    # come up in their normal order.
+    # 
+    # Off: every marker starts its own mission.
+    'false': 0
+    'true': 50
+
+  keep_last_mission:
+    # The Exchange is always played at the last marker, even with random missions.
+    'false': 50
+    'true': 0
+
+  mission_gates:
+    # Locks story markers behind items that can be anywhere in the multiworld.
+    # 
+    # off: passing a mission opens the next one, as in the original game.
+    # in_order: every item is a Progressive Mission and opens the next locked marker of the story.
+    # by_contact: every contact has items of their own. The second Progressive Luigi opens Luigi's second mission.
+    'off': 0
+    in_order: 50
+    by_contact: 0
+
+  starting_missions:
+    # How many story markers are not locked at the start. Only for mission progression gates.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 20
+    3: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-20: 0 # random value between 1 and 20
+
+  spare_progressive_missions:
+    # More Progressive Mission items than needed, so that the last ones do not hold you up. Only for gates in order.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 20
+    3: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-20: 0 # random value between 0 and 20
+
+  after_mission:
+    # Where you are after passing a mission.
+    # 
+    # original_ending: where the original mission of that marker would have ended.
+    # at_marker: at the marker where you started it.
+    # stay: wherever the mission left you.
+    original_ending: 50
+    at_marker: 0
+    stay: 0
+
+  after_death:
+    # Where you respawn when you get wasted in a story mission. When you get busted, the same goes for the police stations.
+    # 
+    # hospital_near_marker: in the hospital closest to the marker where you started it, that is the one on its island.
+    # at_marker: at that marker.
+    # hospital_near_you: in the hospital closest to the place where you died, wherever the random mission has led you.
+    hospital_near_marker: 50
+    at_marker: 0
+    hospital_near_you: 0
+
+  autosave:
+    # The game saves itself in file 8 after every passed mission. Files 1 to 7 are yours. All files of this seed are
+    # apart from those of the normal game and of other seeds.
+    'false': 0
+    'true': 50
+
+  ####################
+  # Checks And Items #
+  ####################
+  randomize_money:
+    # The money that missions, hidden packages, rampages, stunts and the crane pay becomes items in the multiworld, and
+    # they no longer pay it themselves. This goes for everything that is a check in your game.
+    # 
+    # Off: they pay as always.
+    'false': 0
+    'true': 50
+
+  randomize_hideout_rewards:
+    # The weapons and pickups that appear in your hideouts, for hidden packages, fires, patients and criminals, become
+    # items. Each one appears once you receive its item, and picking it up for the first time is a check.
+    # 
+    # Off: they appear as in the original game.
+    'false': 0
+    'true': 50
+
+  side_mission_checks:
+    # The four RC missions and the four off-road missions are checks. (8 checks)
+    'false': 0
+    'true': 50
+
+  hidden_package_checks:
+    # Every hidden package is a check. (100 checks)
+    'false': 0
+    'true': 50
+
+  package_milestone_checks:
+    # Finding 10, 20, 30 and so on up to 100 hidden packages is a check. (10 checks)
+    'false': 0
+    'true': 50
+
+  rampage_checks:
+    # Every rampage is a check, and so are all of them together. (21 checks)
+    'false': 0
+    'true': 50
+
+  stunt_checks:
+    # Every unique stunt jump is a check, and so are all of them together. (21 checks)
+    'false': 0
+    'true': 50
+
+  import_checks:
+    # Every vehicle on the lists of the two import garages is a check, and so are both full lists and the emergency
+    # vehicle crane. (35 checks)
+    'false': 0
+    'true': 50
+
+  side_job_checks:
+    # Steps of the paramedic, firefighter, vigilante and taxi jobs are checks.
+    # 
+    # some: up to 20 patients, 10 fires and 10 criminals on each island, and 25 fares. (16 checks)
+    # all: up to 70 patients, 20 fires and 20 criminals on each island, and 100 fares. (29 checks)
+    'off': 0
+    some: 50
+    all: 0
+
+  randomize_job_rewards:
+    # What the side jobs give for good becomes items: never getting tired and a get out of jail free card.
+    # The jobs no longer give it themselves. Finishing such a job sends a check instead, also when Side Job
+    # Checks is on "some": level 12 of the paramedic and 10 criminals in one go.
+    # 
+    # Off: the jobs give it as in the original game.
+    'false': 0
+    'true': 50
+
+  street_weapon_checks:
+    # Every weapon that lies around in the city is a check the first time you pick it up. (26 checks)
+    'false': 0
+    'true': 50
+
+  street_pickup_checks:
+    # Every health, body armour, adrenaline and police bribe pickup in the city is a check the first time. (87 checks)
+    'false': 0
+    'true': 50
+
+  gun_shop_checks:
+    # Everything Ammu-Nation sells is a check. The first time you buy a thing, you pay for it and only send the check.
+    # From the second time on you get the weapon. The same weapons are also items that others can send you: they are junk,
+    # but useful. (9 checks)
+    'false': 0
+    'true': 50
+
+  trap_chance:
+    # How many percent of the filler items are traps.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 100
+    10: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-100: 0 # random value between 0 and 100
+
+  traps:
+    # Which traps can be in the game.
+    ['Fast Forward Trap', 'Wanted Level Trap', 'Slow Motion Trap', 'Burning Car Trap', 'Riot Trap', 'Fog Trap', 'Rain Trap', 'Earthquake Trap']
+
+  ###################
+  # Random Vehicles #
+  ###################
+  random_mission_vehicles:
+    # Vehicles that missions use are random ones of a kind that fits. A car with four doors is only swapped for another one
+    # with four doors, so everybody fits in.
+    'false': 0
+    'true': 50
+
+  random_sub_mission_vehicles:
+    # The off-road courses, Paramedic, Vigilante and the taxi put you into another vehicle of the same type the moment they
+    # start: press R3 in a taxi and it is a Kuruma. It is a new one every time, and after a side job you get yours back. Nothing
+    # asks for a certain vehicle while they run. Firefighter keeps its fire truck, because of the water cannon. An off-road
+    # course starts in its own parking space: get into the vehicle that waits there, or park any car of your own in that space
+    # and get in. Your own car is not swapped.
+    'false': 0
+    'true': 50
+
+  random_rc_cars:
+    # The remote-controlled car of the four RC missions is a full-size one. Press the button for shooting to blow it up
+    # beside the gang's cars. The story mission Toyminator keeps its RC cars.
+    'false': 0
+    'true': 50
+
+  random_parked_vehicles:
+    # Parked vehicles are random. The ones that start side missions stay.
+    'false': 0
+    'true': 50
+
+  random_traffic:
+    # Which vehicles drive where is random, police and gang cars included.
+    'false': 0
+    'true': 50
+
+  vehicle_colours:
+    # The colours of all vehicles.
+    # 
+    # new: every model has new colours to choose from.
+    # rainbow: all vehicles run through the colours of the rainbow.
+    normal: 0
+    new: 50
+    rainbow: 0
+
+  #####################
+  # Random Characters #
+  #####################
+  player_model:
+    # What Claude, the player's character, looks like.
+    # 
+    # one_character: like one random character of the story for the whole game.
+    # every_mission: a new random character after every mission start.
+    normal: 0
+    one_character: 50
+    every_mission: 0
+
+  random_mission_characters:
+    # The characters in missions are random: pedestrians, or characters from the cutscenes.
+    'false': 0
+    'true': 50
+
+  random_cutscene_characters:
+    # The characters in the cutscenes are random: other cutscene characters, or pedestrians.
+    'false': 0
+    'true': 50
+
+  random_pedestrians:
+    # Which pedestrians walk where is random, in every part of the city.
+    'false': 0
+    'true': 50
+
+  random_ped_voices:
+    # Pedestrians have random voices.
+    'false': 0
+    'true': 50
+
+  random_voice_lines:
+    # The voice lines of the story are shuffled, together with their subtitles. Instructions stay readable.
+    'false': 50
+    'true': 0
+
+  random_pager_messages:
+    # The pager messages are shuffled.
+    'false': 50
+    'true': 0
+
+  ##############################
+  # Random Weapons And Pickups #
+  ##############################
+  mission_weapons:
+    # The weapons of enemies and friends in missions.
+    # 
+    # guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard.
+    normal: 0
+    guns: 50
+    anything: 0
+
+  gang_weapons:
+    # The weapons of the gangs in the streets.
+    # 
+    # guns: a random gun or bat for each gang. anything: also grenades, rockets and fire, which is hard.
+    normal: 0
+    guns: 50
+    anything: 0
+
+  police_weapons:
+    # The weapons of the police, the FBI and the army.
+    # 
+    # guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard.
+    normal: 50
+    guns: 0
+    anything: 0
+
+  random_rampage_weapons:
+    # Every rampage gives you a random weapon that can do the job.
+    'false': 0
+    'true': 50
+
+  random_weapon_drops:
+    # Peds who die drop a random weapon instead of their own.
+    'false': 0
+    'true': 50
+
+  random_shop_weapons:
+    # Ammu-Nation hands over a random weapon every time you buy one there. With the checks for what they sell, the first
+    # purchase of each thing still only sends its check.
+    'false': 0
+    'true': 50
+
+  random_street_pickups:
+    # The pickups in the city are shuffled: weapons, health, body armour, adrenaline and bribes trade places.
+    'false': 0
+    'true': 50
+
+  random_package_places:
+    # Hidden packages trade places with the pickups that lie around in the city. A check belongs to the place: the
+    # pickup you find where hidden package 7 used to be sends the check "Hidden Package 7".
+    'false': 0
+    'true': 50
+
+  ##############################
+  # Random Colours And Weather #
+  ##############################
+  hud_colours:
+    # The colours of the HUD: bars, stars, clock, money and the large texts, "mission passed" too.
+    # 
+    # static: random colours that stand still. When the HUD hides and comes back (after a cutscene, a scripted scene in a mission or
+    # the pause menu) it has other ones.
+    # one_set: random colours that stay the same for the whole game.
+    # rainbow: they run through the colours of the rainbow all the time.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  menu_colours:
+    # The colours of the texts, the bars and what is selected in the pause menu, and of the bar on loading screens. Pictures,
+    # backgrounds and shadows stay as they are. The choices are the same as for the HUD; static colours change every time you open
+    # the menu or the game loads.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  marker_colours:
+    # The colours of mission markers and of the blips on the radar. The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  pickup_colours:
+    # The glow of pickups. The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  explosion_colours:
+    # The light of explosions. The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  street_lamp_colours:
+    # The street lamps and the other lights of the city, with the light they throw on the ground. Every lamp has a colour of its own.
+    # The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  trails_colours:
+    # The colour of the Trails, if Trails is on in the display settings of the game.
+    # 
+    # weather: every weather has a random colour of its own that stands still, like the random colours of the sky.
+    # static: a random colour, and another one every time the HUD hides and comes back.
+    # rainbow: they run through the colours of the rainbow all the time.
+    normal: 0
+    weather: 50
+    static: 0
+    rainbow: 0
+
+  rainbow_speed:
+    # How fast rainbow colours change. 12 takes about four seconds for a full round.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 60
+    12: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-60: 0 # random value between 1 and 60
+
+  random_weather:
+    # The weather comes in a random order.
+    'false': 0
+    'true': 50
+
+  riot_weather:
+    # Riots are one more kind of weather: for about a minute all peds fight each other, and then it is
+    # over. They come with normal and with random weather, but not while a mission is running.
+    # 
+    # sometimes: 4 of 64 hours in the game. often: 12 of 64.
+    never: 0
+    sometimes: 50
+    often: 0
+
+  random_timecycle:
+    # The timecycle is random: wild colours for sky, light and clouds, at every hour and in every weather.
+    'false': 0
+    'true': 50
+
+  random_radar_icons:
+    # The icons on the radar are shuffled: Luigi's could stand for a hideout. They stay the same for the whole game.
+    'false': 50
+    'true': 0
+
+  random_cheats:
+    # The button codes of the cheats are shuffled, so a code does what another one did.
+    'false': 50
+    'true': 0
+
+  widescreen:
+    # The game's widescreen setting shows more at the sides instead of cutting off above and below, and the HUD keeps
+    # its shape. A new game starts in the original 4:3. Switch Wide Screen on in the game's display settings if you want it: the save
+    # keeps it, and the client has PCSX2 show the disc in 16:9 from its next start on.
+    # 
+    # Off: the original widescreen setting.
+    'false': 0
+    'true': 50
+
+  ###########################
+  # Item & Location Options #
+  ###########################
+  local_items:
+    # Forces these items to be in their native world.
+    []
+
+  non_local_items:
+    # Forces these items to be outside their native world.
+    []
+
+  start_inventory:
+    # Start with the specified amount of these items. Example: {Bomb: 1, Arrow: 3}
+    {}
+
+  start_inventory_from_pool:
+    # Start with the specified amount of these items and don't place them in the world. Example: {Bomb: 1, Arrow: 3}
+    # 
+    # The game decides what the replacement items will be.
+    {}
+
+  start_hints:
+    # Start with these item's locations prefilled into the ``!hint`` command.
+    []
+
+  start_location_hints:
+    # Start with these locations and their item prefilled into the ``!hint`` command.
+    []
+
+  exclude_locations:
+    # Prevent these locations from having an important item.
+    []
+
+  priority_locations:
+    # Prevent these locations from having an unimportant item.
+    []
+
+  item_links:
+    # Share part of your item pool with other players.
+    []
+
+  plando_items:
+    # Generic items plando.
+    []
