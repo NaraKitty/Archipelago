@@ -24,8 +24,8 @@ def _load():
 ABOUT = {
     "STORY": "Pass the mission that starts at this marker, whichever it is. The numbers count the markers of one contact.",
     "SIDE_MISSION": "Win the race, or finish the event. They start where the original starts them.",
-    "PACKAGE": "Shoot or run into the red balloon that floats at this place.",
-    "PACKAGE_REWARD": "Pop this many red balloons.",
+    "PACKAGE": "Shoot or run into the red balloon that floats at this place. It sends what this place holds; your own red balloons are items.",
+    "PACKAGE_REWARD": "Have this many red balloons. With Randomize Red Balloons, the ones you receive count.",
     "RAMPAGE": "Finish the rampage.",
     "STUNT": "Land the jump.",
     "IMPORT": "Bring the vehicle to the docks in Viceport, a boat to the jetty there. The cars are wanted in three lists of eight, one after the other.",
@@ -49,6 +49,7 @@ KINDS = {
     "Vehicles": "Puts the vehicle beside you",
     "Traps": "Work at once, for a while",
     "Upgrades": "What a side job gives for good in the original",
+    "Collectibles": "One more of them. Only the ones you receive count, see Randomize Red Balloons",
 }
 
 

@@ -12,6 +12,7 @@ import random
 import sys
 import time
 import warnings
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 AP = os.environ["AP_SOURCE"]
@@ -51,6 +52,7 @@ class Machine:
         self.script, self.vars = script, {}
         self.place = {id(label): (part, i) for part in [script.main] + script.missions for i, o in enumerate(part) for label in o.labels}
         self.launched = None
+        self.did = Counter()        # how often each command was carried out
         self.threads = {}
         for part, i in self.places("START_NEW_SCRIPT", 0):
             name = next((x.args[0].value for x in part[i:i + 3] if x.name == "SCRIPT_NAME"), "")
@@ -148,6 +150,7 @@ class Machine:
             if steps > 200000:
                 raise AssertionError(f"the script never waits: {o}")
             name = o.name
+            self.did[name] += 1
             i += 1
             if name == "WAIT":
                 if o.args[0].value >= 200 and not returns:
@@ -281,6 +284,46 @@ class Machine:
             out[catalogue.worn_name(number)] = all(answer(i) for row in wardrobe for i, k in row if k == number)
         return out
 
+    def balloons(self, received, paid):
+        """Bursts every red balloon, and then hands out as many. received: only those count. paid: no money comes with a balloon."""
+        from worlds.gtavcs_ps2 import catalogue
+        main, before = self.script.main, dict(self.vars)
+        first = next(i for i, o in enumerate(main) if o.name == "SCRIPT_NAME" and o.args[0].value == "99RED")
+        gone = next(i for i in range(first, len(main)) if main[i].name == "DOES_OBJECT_EXIST")
+        burst = self.place[id(main[gone + 2].args[0].value)]
+        amounts = [c.amount for c in catalogue.CHECKS if c.collects]
+        marks = [c.variable for c in catalogue.CHECKS if c.category == catalogue.PACKAGE]
+
+        def rewards():
+            return [self.vars.get(1399 + i, 0) for i in range(len(amounts))]
+        self.did.clear()
+        for n, mark in enumerate(marks):
+            local = Frame()
+            local[1] = n
+            self.run(*burst, local, returns=True)
+            assert [self.vars.get(m, 0) for m in marks] == [int(m <= mark) for m in marks], f"balloon {n + 1} has no mark"
+            count = 0 if received else n + 1
+            assert self.vars.get(catalogue.BURST, 0) == count, f"{self.vars.get(catalogue.BURST)} balloons after bursting {n + 1}"
+            assert rewards() == [int(count >= a) for a in amounts], f"the rewards after bursting {n + 1} are {rewards()}"
+        total = len(marks)
+        assert self.did["ADD_SCORE"] == (0 if paid else total), "the money for the balloons is not right"
+        assert self.did["PRINT_WITH_2_NUMBERS_BIG"] + self.did["PRINT_WITH_NUMBER_BIG"] == (0 if received else total)
+        assert self.did["PLAYER_MADE_PROGRESS"] == (0 if received else len(amounts))
+        ends = [o for o in main[first:gone] if o.name == "TERMINATE_THIS_SCRIPT"]
+        assert len(ends) == (not received), "the script of the balloons goes away"
+        if received:        # one after the other, and all in one go
+            around = next(i for i in range(first, gone) if main[i].name == "WAIT") + 1
+            look = self.place[id(main[around].args[0].value)]
+            for counts in (range(total + 1), [total] * 2):
+                self.did.clear()
+                self.vars.update({1399 + i: 0 for i in range(len(amounts))})
+                for count in counts:
+                    self.vars[catalogue.BURST] = count
+                    self.run(*look, Frame(), returns=True)
+                    assert rewards() == [int(count >= a) for a in amounts], f"the rewards for {count} received are {rewards()}"
+                assert self.did["PLAYER_MADE_PROGRESS"] == len(amounts)
+        self.vars = before
+
 
 def _commands(script) -> set:
     """Some commands were taken out of the program or never finished. Only those the original script uses are sure to work."""
@@ -296,13 +339,15 @@ def play(seed, fixed, original):
     mw = stress_generate.build(seed, 1, fixed, {})
     distribute_items_restrictive(mw)
     world = mw.worlds[1]
-    data, state, *_ = build._script(original, patchfile.make_choices(world))
+    choices = patchfile.make_choices(world)
+    data, state, *_ = build._script(original, choices)
     patched = scm.Script.parse(data)
     assert not (extra := _commands(patched) - _commands(scm.Script.parse(original)) - KNOWN), f"the original never uses {extra}"
     game = Machine(patched, {"AP" + c.key.upper(): c.key for c in story.CONTACTS})
     assert len(game.threads) == len(story.CONTACTS), "a marker's script is not started"
     checks, _ = build.check_tables(state)
     game.vars[state.index["idle"]] = 1
+    game.balloons(catalogue.PACKAGE in choices.collectible_items, catalogue.PACKAGE in choices.paid_categories)
     slot = world.fill_slot_data()
     logic, items, seen = CollectionState(mw), [], set()
 
@@ -313,6 +358,8 @@ def play(seed, fixed, original):
             game.vars[order.value] = game.vars.get(order.value, 0) + 1
         elif order.kind == names.SET:
             game.vars[order.value] = 1
+        elif order.kind == names.COLLECT:       # collect() in the add-on
+            game.vars[catalogue.BURST] = min(game.vars.get(catalogue.BURST, 0) + 1, order.extra)
     for item in mw.precollected_items[1]:
         give(item)
     spots = [x for x in mw.get_locations(1) if x.address is not None]
@@ -341,6 +388,11 @@ def play(seed, fixed, original):
             theirs = [x for x in spots if x.name.startswith(begins)]
             assert all(x.can_reach(logic) == is_open or (is_open and catalogue.CHECK_BY_NAME[x.name].needs_item) for x in theirs), \
                 f"round {rounds}: {begins} is {'open' if is_open else 'closed'}"
+        if world.collectibles:
+            for x in spots:
+                variable, least = checks[catalogue.BIT[x.name]]
+                if catalogue.CHECK_BY_NAME[x.name].collects:
+                    assert x.can_reach(logic) == (game.vars.get(variable, 0) >= least), f"round {rounds}: {x.name}"
         new = [x for x in spots if x not in seen and x.can_reach(logic)]
         for spot in new:
             seen.add(spot)

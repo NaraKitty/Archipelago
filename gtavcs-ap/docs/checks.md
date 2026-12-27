@@ -163,7 +163,7 @@ Win the race, or finish the event. They start where the original starts them.
 
 ### Red Balloons
 
-Shoot or run into the red balloon that floats at this place.
+Shoot or run into the red balloon that floats at this place. It sends what this place holds; your own red balloons are items.
 
 | Check | Island | Paid in the original |
 |---|---|---|
@@ -269,7 +269,7 @@ Shoot or run into the red balloon that floats at this place.
 
 ### Red Balloon Milestones
 
-Pop this many red balloons.
+Have this many red balloons. With Randomize Red Balloons, the ones you receive count.
 
 | Check | Island |
 |---|---|
@@ -690,7 +690,7 @@ Take it out of the wardrobe and put it on, once.
 | Worn: Repo-Man | Everywhere | Lance Vance 5: From Zero to Hero * |
 | Worn: Smuggler | Everywhere | Lance Vance 5: From Zero to Hero * |
 | Worn: Smart Suit | Everywhere | Lance Vance 5: From Zero to Hero * |
-| Worn: Winner | Everywhere | |
+| Worn: Winner | Everywhere | Ricardo Diaz 5: Last Stand * |
 | Worn: Wet Suit | Everywhere | Reni Wassulmaier 4: Say Cheese * |
 
 ## Items
@@ -707,3 +707,4 @@ Take it out of the wardrobe and put it on, once.
 | Vehicles | Puts the vehicle beside you | Vehicle: Banshee, Vehicle: Cheetah, Vehicle: Infernus, Vehicle: Stinger, Vehicle: Comet, Vehicle: Phoenix, Vehicle: Sabre Turbo, Vehicle: Deluxo, Vehicle: PCJ-600, Vehicle: Sanchez, Vehicle: Streetfighter, Vehicle: Patriot, Vehicle: Rhino |
 | Traps | Work at once, for a while | Wanted Level Trap, Slow Motion Trap, Fast Forward Trap, Earthquake Trap, Burning Car Trap, Fog Trap, Hurricane Trap, Riot Trap, Drunk Trap |
 | Upgrades | What a side job gives for good in the original | Upgrade: Never Get Tired, Upgrade: Fireproof, Upgrade: More Armour, Upgrade: More Health, Upgrade: Taxi Boost Jump |
+| Collectibles | One more of them. Only the ones you receive count, see Randomize Red Balloons | Red Balloon |

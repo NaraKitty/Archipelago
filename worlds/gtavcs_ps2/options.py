@@ -130,13 +130,17 @@ class SideMissionChecks(DefaultOnToggle):
     display_name = "Race And Side Mission Checks"
 
 
-class BalloonChecks(DefaultOnToggle):
-    """Every red balloon is a check. (99 checks)"""
-    display_name = "Red Balloon Checks"
+class RandomizeRedBalloons(DefaultOnToggle):
+    """The red balloons are in the item pool, so you or anybody else can find and send them. Popping one in the city
+    sends what is hidden at that place, and only the balloons you receive count. (99 checks, 99 items)
+
+    Off: red balloons are as in the original game, and no checks."""
+    display_name = "Randomize Red Balloons"
 
 
 class BalloonMilestoneChecks(DefaultOnToggle):
-    """Popping 10, 20, 30 and so on up to all 99 red balloons is a check. (10 checks)"""
+    """Having 10, 20, 30 and so on up to all 99 red balloons is a check. With Randomize Red Balloons, the ones you
+    receive count. (10 checks)"""
     display_name = "Red Balloon Milestone Checks"
 
 
@@ -323,21 +327,24 @@ class WeaponChoice(Choice):
 class MissionWeapons(WeaponChoice):
     """The weapons of enemies and friends in missions.
 
-    guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard."""
+    guns: everybody has a random gun, sometimes a minigun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard."""
     display_name = "Mission Weapons"
 
 
 class GangWeapons(WeaponChoice):
     """The weapons of the gangs in the streets.
 
-    guns: a random gun or bat for each gang. anything: also grenades, rockets and fire, which is hard."""
+    guns: each gang has a random gun, sometimes a minigun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard."""
     display_name = "Gang Weapons"
 
 
 class PoliceWeapons(WeaponChoice):
     """The weapons of the police, the FBI and the army.
 
-    guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard."""
+    guns: everybody has a random gun, sometimes a minigun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard."""
     display_name = "Police Weapons"
     default = 0
 
@@ -487,7 +494,7 @@ class GtaVcsOptions(PerGameCommonOptions):
     randomize_money: RandomizeMoney
     randomize_safe_house_rewards: RandomizeSafeHouseRewards
     side_mission_checks: SideMissionChecks
-    balloon_checks: BalloonChecks
+    randomize_red_balloons: RandomizeRedBalloons
     balloon_milestone_checks: BalloonMilestoneChecks
     rampage_checks: RampageChecks
     stunt_checks: StuntChecks
@@ -544,7 +551,7 @@ option_groups = [
     OptionGroup("Missions", [RandomizeMissions, KeepLastMission, MissionGates, StartingMissions,
                              SpareProgressiveMissions, StoryLocks, AfterMission, AfterDeath, Autosave]),
     OptionGroup("Checks And Items", [RandomizeMoney, RandomizeSafeHouseRewards, SideMissionChecks,
-                                     BalloonChecks, BalloonMilestoneChecks, RampageChecks, StuntChecks, ImportChecks,
+                                     RandomizeRedBalloons, BalloonMilestoneChecks, RampageChecks, StuntChecks, ImportChecks,
                                      SideJobChecks, RandomizeJobRewards, EmpireChecks, StreetWeaponChecks, StreetPickupChecks, GunShopChecks,
                                      VehicleShopChecks, ClothingChecks, TrapChance, Traps]),
     OptionGroup("Random Vehicles", [RandomMissionVehicles, RandomSubMissionVehicles, RandomParkedVehicles, RandomTraffic, VehicleColours]),

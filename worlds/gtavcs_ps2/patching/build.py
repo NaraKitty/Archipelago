@@ -76,6 +76,7 @@ class Settings:
     shop_checks: List[str] = field(default_factory=list)    # shops whose goods are checks: the first purchase only sends it
     logos: List[str] = field(default_factory=lambda: list(catalogue.CATEGORIES))  # checks to pick up that this seed has
     street_pickups: bool = False
+    collectible_items: List[str] = field(default_factory=list)      # what only counts when it was received
     parked_cars: bool = False
     traffic: bool = False
     street_people: bool = False
@@ -245,6 +246,8 @@ def _script(original: bytes, settings: Settings) -> Tuple[bytes, missions.State,
                                                          settings.story_locks))
     if settings.job_rewards:
         world.upgrades(script, patch.state)
+    if catalogue.PACKAGE in settings.collectible_items:
+        world.balloons_as_items(script)
     world.rewards_as_items(script, settings.paid_categories)
     patch.extra_threads.append(world.item_thread(script, patch.state))
     state = patch.apply()
@@ -290,7 +293,8 @@ def _program(original: bytes, settings: Settings, state: missions.State, saved: 
         checks=checks, places=places,
         voices=shuffle.ped_voices(_random(settings, "ped voices")) if settings.ped_voices else (),
         options=(program.AUTOSAVE if settings.autosave else 0)
-                | (program.FIRST_BUY if catalogue.GUN_SHOP in settings.shop_checks else 0),
+                | (program.FIRST_BUY if catalogue.GUN_SHOP in settings.shop_checks else 0)
+                | sum(program.COLLECT << i for i, c in enumerate(catalogue.COLLECTIBLES) if c.category in settings.collectible_items),
         hud=COLOURS[settings.hud_colours], markers=COLOURS[settings.marker_colours], glow=COLOURS[settings.pickup_colours],
         trails=program.NORMAL if settings.trail_colours == "random" else COLOURS[settings.trail_colours],
         vehicles=program.RAINBOW if settings.car_colours == "rainbow" else program.NORMAL,

@@ -19,7 +19,8 @@ The whole map is open from the start: the mainland, the beach and everything bet
 of the bay and send you to the other one.
 
 What the original pays you for missions, red balloons, rampages and stunts are items now, spread over the multiworld. So
-are the weapons that red balloons bring to your safe houses.
+are the red balloons themselves, and the weapons that they bring to your safe houses. What you pop or pick up in the city is
+sent to somebody, and your balloons, your weapons and your money come from you or from anybody else.
 
 ## What is the goal?
 
@@ -41,8 +42,8 @@ is a setting:
 |---|---|---|
 | Story missions (always on) | 59 | Pass the mission at a marker |
 | Race And Side Mission Checks | 61 | The nine street races, watersports, the quad, BMX and Sanchez courses, Beach Patrol, Vice Sights, Fire Copter, Skywolf, Crims On Wings, Land, Sea And Air Ace, the PCJ Playgrounds, both hover races, Crash!, the Caddy course, Swinger's Club, Mashin' Up The Mall and Phil's Shooting Range |
-| Red Balloon Checks | 99 | Pop a red balloon |
-| Red Balloon Milestone Checks | 10 | Pop 10, 20 and so on up to all 99 |
+| Randomize Red Balloons | 99 | Pop a red balloon in the city |
+| Red Balloon Milestone Checks | 10 | Have 10, 20 and so on up to all 99 balloons |
 | Rampage Checks | 35 | Finish a rampage |
 | Unique Stunt Checks | 36 | Land a unique jump |
 | Car And Boat Collection Checks | 32 | Bring each vehicle that is wanted at the docks in Viceport |
@@ -82,12 +83,25 @@ you, or with the same kind of weapon in your hands. If the game would not have g
 A check belongs to a **place**. If the street pickups are shuffled, a shotgun may lie where the pistol used to be, and it
 sends the pistol's check.
 
+### How do red balloons work?
+
+With **Randomize Red Balloons**, 99 of the items in the multiworld are your red balloons. You can find them yourself, and so can
+everybody else: they may lie at any check of any game. The 99 places in Vice City are 99 checks, and each one sends whatever
+it holds.
+
+Only the balloons you **receive** count. When one arrives, the game shows it in its own way, "Red Balloon 3 of 99", and
+the statistics, Red Balloon Milestone Checks and, without Randomize Safe House Rewards, the weapons in your safe houses go by that
+number. Popping a balloon at one of the places does not change it, unless your own balloon was there.
+
+Off: red balloons are as in the original. They count when you pop them, and they are no checks.
+
 ## Which items can I receive?
 
 | Item | What it does |
 |---|---|
 | Progressive Mission | Opens the next locked story marker |
 | Progressive Phil Cassidy, Progressive Lance Vance and so on | Opens the next locked marker of that contact |
+| Red Balloon | One more of your 99 red balloons |
 | Safe House AK, Safe House M249 ... | Makes this weapon appear in your safe houses |
 | Outfit: Tracksuit, Outfit: Repo-Man ... | You wear these clothes at once. Only for the looks |
 | Hunter at the Airport | Puts the helicopter for Skywolf on its place |
@@ -148,6 +162,7 @@ a story mission waits for the marker of that mission:
 | Lance Vance 6 | The outfit Pastel Suit |
 | Lance Vance 10 | The seller of the Bovver '64 |
 | Gonzalez 1 | The Swinger's Club |
+| Ricardo Diaz 5, the last one | The outfit Winner |
 
 With Story Locks off, all of this is open from the start except for the empire. The logic knows either way.
 
@@ -206,7 +221,7 @@ one of your own of that type in the same space and get in. Yours is not swapped.
 
 | Setting | What it does |
 |---|---|
-| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds grenades, rockets and fire, which is hard |
+| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds melee weapons, grenades, Molotovs, flamethrowers and rocket launchers, which is hard |
 | Random Rampage Weapons | Another weapon that can do the job |
 | Random Weapon Drops | Peds who die drop a random weapon |
 | Random Shop Weapons | Ammu-Nation hands over a random weapon each time you buy one. Off: the one you chose |
@@ -264,7 +279,6 @@ moment, it explodes with you inside.
 | Random place after getting wasted | You respawn near your marker instead |
 | Wanted level rules | There is a Wanted Level Trap instead |
 | Number plates, special abilities, character switches | Vice City Stories does not have them |
-| Balloons at the places of other pickups | A red balloon floats in the air, and most other places are on the ground |
 
 ## Who made the logo?
 

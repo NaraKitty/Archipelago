@@ -74,6 +74,12 @@ world and most details are those of the Liberty City Stories world, so this page
 | Watersports, quad, BMX and Sanchez courses, Crash!, PCJ, hover races and more | The variable for "won" |
 | Skywolf | Its helicopter is an item |
 
+Red balloons are items too. The add-on counts each received one in the original's own counter ($1398). A balloon that bursts at its
+place only leaves its mark ($1299 and the 98 behind it), and that is its check. In the original everything a number of balloons brings
+stood right behind the counting. Now the script of the balloons looks at the counter whenever it goes round
+(`balloons_as_items` in `patching/world.py`). The statistics, the weapons in the safe houses, the 100 percent and the milestone
+checks follow without a change of their own.
+
 ## Shops and side missions
 
 - The first purchase of a thing is caught where the original hands it over: the money is taken, the mark for the check is set and

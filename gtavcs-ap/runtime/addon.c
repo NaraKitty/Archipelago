@@ -41,6 +41,8 @@ __attribute__((section(".config"), used)) const volatile struct seed_config conf
 #define WORN 262        /* the number of the clothes the player wears */
 #define INSIDE 822      /* 0 = in the street, else the number of the house */
 #define LOADED 4        /* 1 in a saved game */
+#define BALLOONS SCRIPT[1398]   /* how many red balloons the player has; saved with the game */
+#define BALLOONS_SHOWN (*(volatile u16 *)0x004CD1E0) /* the same for the statistics, which are not saved */
 #define WAKE_UP (*(volatile u8 *)0x004CD5F0)   /* 1 = a script chose where the player wakes up next */
 #define FILMS (*(volatile s32 *volatile *)0x0048F820)
 #define FILM (FILMS && FILMS[7])           /* a cutscene is running */
@@ -175,7 +177,9 @@ static void put_note(void) {
         }
         n = first;
     }
-    for (i = n && box->text[0] == '~' ? 3 : 0; n < BIG_LENGTH && box->text[i]; i++) {
+    if (n && box->text[0] == '~' && box->text[1] != 'w')
+        to[n++] = ' ';
+    for (i = n && box->text[0] == '~' && box->text[1] == 'w' ? 3 : 0; n < BIG_LENGTH && box->text[i]; i++) {
         to[n++] = (u8)box->text[i];
         PAD_LOOP;
     }
@@ -408,6 +412,13 @@ static void hand_out(void) {
     }
 }
 
+/* A collectible has come. The game's own counter goes up, and with it everything that hangs on it: the script of the balloons
+ * looks at it for the safe houses and the 100 percent, see balloons_as_items in patching/world.py. */
+static void collect(s32 most) {
+    if (BALLOONS < most)
+        BALLOONS++;
+}
+
 static void take_item(void) {
     u32 kind = box->item_kind, value = box->item_value, waits = 0;
     if (box->item_put != (u32)own->items + 1 || own->order)
@@ -420,6 +431,8 @@ static void take_item(void) {
         own->riot = TIMER + (s32)value * 1000;
     else if (kind == ITEM_HEALTH || kind == ITEM_ARMOUR || (kind == ITEM_WEAPON && value < GUNS))
         waits = !hold(kind, value, box->item_extra);
+    else if (kind == ITEM_COLLECT)
+        collect((s32)box->item_extra);
     else if (kind)
         order(kind, value, box->item_extra);
     say(box->item_text);
@@ -1218,6 +1231,8 @@ static u32 run(void) {
                 box->deaths++;
         }
         was_dead = own->dead;
+        if (config.options & OPTION_COLLECT)
+            BALLOONS_SHOWN = (u16)BALLOONS; /* the scripts stand still while the menu is open */
         find_checks();
         widescreen(now);
         box->goal = own->goal;

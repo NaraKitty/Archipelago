@@ -656,6 +656,36 @@ def count_jobs(script: scm.Script, state: State) -> None:
     main.insert(main.index(delivered) + 1, _call(car, scm.variable(1133), scm.local(25), frame=32))
 
 
+def balloons_as_items(script: scm.Script) -> None:
+    """Red balloons are items: only the received ones count, and the add-on counts them. A balloon that bursts in the city keeps its
+    own mark, and that is its check. What the original does at 10, 20 and so on looks at the number of received ones instead,
+    whenever the script of the balloons goes round. So it does not matter how many come at once."""
+    main = script.main
+    burst, last = _single(main, 185739, "ADD_INT"), _single(main, 186138, "RETURN")
+    said = _between(main, 185787, 185845, BELOW, SKIP, "PRINT_WITH_2_NUMBERS_BIG", "GOTO", "PRINT_WITH_NUMBER_BIG")
+    given = _between(main, 185845, 186138, *([ASK, SKIP, "PLAYER_MADE_PROGRESS", "SET_INT", "GOTO"] * 10)[:-1])
+    amounts = [check.amount for check in catalogue.CHECKS if check.collects == "Red Balloon"]
+    rewards = [o.args[0] for o in given if o.name == "SET_INT"]
+    if burst.args[0] != scm.variable(catalogue.BURST) or [o.args for o in given if o.name == ASK] != [
+            [scm.variable(catalogue.BURST), scm.number(amount)] for amount in amounts] or not last.labels:
+        raise ValueError("the red balloons are not what they should be")
+    c = Code(script)
+    received = c.here(c.label("received"))
+    for amount, reward in zip(amounts, rewards):
+        other = c.label("received")
+        c.test([("IS_INT_GREATER_OR_EQUAL", scm.variable(catalogue.BURST), amount), is_(reward, 0)], other)
+        c.add("PLAYER_MADE_PROGRESS", 1)
+        c.add("SET_INT", reward, 1)
+        c.here(other)
+    c.add("RETURN")
+    # the script went away with the last one, but there may be balloons left when all have been received
+    first = _between(main, 182546, 182563, ASK, SKIP, "TERMINATE_THIS_SCRIPT", "RETURN")
+    again = _between(main, 185715, 185728, BELOW, SKIP)
+    put_before(main, _single(main, 185260, "V042E"), [scm.op("GOSUB", received)])
+    drop(main, [burst, _single(main, 185769, "V04D9"), *said, *given, *first, *again])
+    main += c.done()
+
+
 def rewards_as_items(script: scm.Script, categories: Sequence[str]) -> None:
     """The original's cash for balloons, rampages and stunt jumps goes into the item pool instead. What races and jobs pay
     stays: they can be done again and again."""

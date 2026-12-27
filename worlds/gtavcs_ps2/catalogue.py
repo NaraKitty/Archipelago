@@ -430,7 +430,19 @@ class Check(NamedTuple):
     marked: bool = False        # the patched script itself sets this check's bit
     after: int = 0              # the slot that has to be passed first
     story: int = 0              # the same, but only if side content opens with the story
+    collects: str = ""          # it takes `amount` of this collectible
+    amount: int = 0
 
+
+class Collectible(NamedTuple):
+    """What is counted, "3 of 99". Each one is an item, and only the received ones count: its place just sends a check."""
+    item: str
+    category: str       # the checks at the places
+    count: int
+
+
+COLLECTIBLES: Tuple[Collectible, ...] = (Collectible("Red Balloon", PACKAGE, len(BALLOONS)),)
+BURST = 1398                # the variable that counts the red balloons
 
 CONTACT_NAMES = {"lou2": "Louise Cassidy-Williams", "lan2": "Lance Vance"}
 _BEFORE = {"lou2": ("lou",), "lan2": ("lan",)}
@@ -466,10 +478,10 @@ WITH_STORY: Tuple[Tuple[str, int], ...] = (
     ("Vehicle for Sale: Quad in Washington Beach", 75), ("Vehicle for Sale: Bullet-proof Stretch", 80),
     ("Vehicle for Sale: Bovver '64", 88),
     # the businesses bring five of the clothes and the best of all of them one more, every course on the water brings the Wet Suit,
-    # and all red balloons bring Winner
+    # and Winner comes once all contacts of the third act have nothing left, that is with the last marker
     *((f"Worn: {name}", slot) for name, slot in OUTFITS_OF_THE_STORY.items()),
     *((f"Worn: {name}", THIRD_ACT) for name in ("Leisure", "Tracksuit", "Hood", "Hired Muscle", "Repo-Man", "Smuggler", "Smart Suit")),
-    ("Worn: Wet Suit", 81))
+    ("Worn: Wet Suit", 81), ("Worn: Winner", story.LAST))
 
 
 def opened_after(name: str) -> int:
@@ -529,7 +541,7 @@ def _make() -> List[Check]:
     for i, (x, y, z, area) in enumerate(BALLOONS, 1):
         add(Check(400 + i, f"Red Balloon {i} ({area})", PACKAGE, story.island_at(x, y), i, 1298 + i, reward=250))
     for i, count in enumerate((*range(10, 100, 10), 99), 1):
-        add(Check(500 + i, f"{count} Red Balloons", PACKAGE_REWARD, 0, count, 1398, count))
+        add(Check(500 + i, f"{count} Red Balloons", PACKAGE_REWARD, 0, count, BURST, count, collects="Red Balloon", amount=count))
     for i, (x, y, z, area) in enumerate(RAMPAGES, 1):
         add(Check(520 + i, f"Rampage {i} ({area})", RAMPAGE, story.island_at(x, y), i, 1027 + i, reward=50 * i))
     for i, (x, y, z, area) in enumerate(STUNTS, 1):
