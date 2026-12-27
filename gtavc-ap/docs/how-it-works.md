@@ -67,6 +67,13 @@ GTA III world, so this page only says what is different here.
   it is loaded and puts the player into it. A course first looks at its own parking space, so no vehicle elsewhere can start it.
 - Fifteen people exist only as small cutscene bodies. `people.py` writes a street body for each of them.
 
+## Hidden packages
+
+- Hidden packages are items too. The add-on keeps the game's own counter (0x5C6F64) at the number of received ones: an item adds
+  one, and a package that is picked up at its place is taken back again and only leaves its check. Everything that hangs on the
+  counter (statistics, the script that hands out the rewards, the milestone checks) follows without a change of its own.
+- The script copies the counter to variable 1293 every half second. The milestone checks and the rewards look at that variable.
+
 ## Bugs of the original
 
 | Bug | In Vice City |

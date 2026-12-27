@@ -51,9 +51,9 @@
   "loading_box": 7157112,
   "after_fade": 7157200,
   "pickup_update": 7157864,
-  "save_check": 7158280,
-  "frame": 7158592,
-  "skip_pad": 7168600,
-  "pad_read": 7168680
+  "save_check": 7158488,
+  "frame": 7158800,
+  "skip_pad": 7168848,
+  "pad_read": 7168928
  }
 }

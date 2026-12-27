@@ -434,6 +434,8 @@ class Check(NamedTuple):
     own: str = ""               # like `variable`, but one of the patch's own counters (missions.State)
     after: int = 0              # the slot that has to be passed first
     owned: int = 0              # the property that has to be bought first
+    collects: str = ""          # it takes `amount` of this collectible
+    amount: int = 0
 
 
 STORES_ROBBED = 1518        # the variable in which the game counts them
@@ -454,6 +456,16 @@ def story_check(number: int) -> str:
 def good(code: int) -> str:
     """The patch's own counter for something bought in a shop."""
     return f"sold_{code}"
+
+
+class Collectible(NamedTuple):
+    """What is counted, "3 of 100". Each one is an item, and only the received ones count: its place just sends a check."""
+    item: str
+    category: str       # the checks at the places
+    count: int
+
+
+COLLECTIBLES: Tuple[Collectible, ...] = (Collectible("Hidden Package", PACKAGE, len(PACKAGES)),)
 
 
 def _make() -> List[Check]:
@@ -486,7 +498,8 @@ def _make() -> List[Check]:
     for i, (x, y, z, area) in enumerate(PACKAGES, 1):
         add(Check(300 + i, f"Hidden Package {i} ({area})", PACKAGE, story.island_at(x, y), i, places=((x, y, z),), reward=100))
     for i in range(1, 11):
-        add(Check(400 + i, f"{10 * i} Hidden Packages", PACKAGE_REWARD, 0, 10 * i, 1293, 10 * i))
+        add(Check(400 + i, f"{10 * i} Hidden Packages", PACKAGE_REWARD, 0, 10 * i, 1293, 10 * i, reward=100000 * (i == 10),
+                  collects="Hidden Package", amount=10 * i))
     for i, (x, y, z, area) in enumerate(RAMPAGES, 1):
         add(Check(500 + i, f"Rampage {i} ({area})", RAMPAGE, story.island_at(x, y), i, 1425 + i, reward=50 * i))
     add(Check(536, "All Rampages", RAMPAGE, 0, 36, 1390, 35, reward=1000))

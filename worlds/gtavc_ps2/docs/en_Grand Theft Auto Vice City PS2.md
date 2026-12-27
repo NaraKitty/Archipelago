@@ -19,7 +19,9 @@ The whole map is open from the start: both islands with all bridges, Starfish Is
 mission can start on one side and send you to the other one.
 
 What the original pays you for missions, hidden packages, rampages and so on are items now, spread over the multiworld.
-So are the weapons that appear in your hideouts for hidden packages, and the parked Sea Sparrow, Rhino and Hunter.
+So are the hidden packages themselves, the weapons that appear in your hideouts for them, and the parked Sea Sparrow, Rhino and
+Hunter. What you pick up in the city is sent to somebody, and your packages, your weapons and your money come from you or from
+anybody else.
 
 ## What is the goal?
 
@@ -45,8 +47,8 @@ is a setting:
 | Story missions (always on) | 57 | Pass the mission at a marker, the payphones and Kaufman Cabs included |
 | Race And Side Mission Checks | 22 | The three stadium events, the shooting range, four chopper checkpoints, six street races, the RC missions, Trial By Dirt, Test Track, PCJ Playground, Cone Crazy and Checkpoint Charlie |
 | Property Checks | 15 | Buy a business or a house |
-| Hidden Package Checks | 100 | Pick up a hidden package |
-| Hidden Package Milestone Checks | 10 | Find 10, 20 and so on up to 100 packages |
+| Randomize Hidden Packages | 100 | Pick up what lies where the original hides a package |
+| Hidden Package Milestone Checks | 10 | Have 10, 20 and so on up to 100 packages |
 | Rampage Checks | 36 | Finish a rampage, and all of them |
 | Unique Stunt Checks | 37 | Land a unique jump, and all of them |
 | Store Robbery Checks | 16 | Rob a store, and all of them |
@@ -81,8 +83,21 @@ pickup looks as it always did. What a shop has on display stays visible with its
 A pickup with the logo can always be taken: walk into it and its check is sent, even with full health or armor, with no police after
 you, or with the same kind of weapon in your hands. If the game would not have given you the thing itself just then, it stays there.
 
-A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie where hidden package 7 used to be, and it
-sends "Hidden Package 7".
+A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie where the original has a police bribe, and it
+sends that place's check.
+
+### How do hidden packages work?
+
+With **Randomize Hidden Packages**, 100 of the items in the multiworld are your hidden packages. You can find them yourself, and so can
+everybody else: they may lie at any check of any game. The 100 places in Vice City are 100 checks, and each one sends whatever
+it holds.
+
+Only the packages you **receive** count. When one arrives, the game shows it in its own way, "Hidden Package 3 of 100", and
+the statistics, Hidden Package Milestone Checks and, without Randomize Hideout Rewards, the weapons in your hideouts and the parked
+Sea Sparrow, Rhino and Hunter go by that number. Picking something up at one of the places does not change it, unless your own
+package was there.
+
+Off: hidden packages are as in the original. They count when you pick them up, and they are no checks.
 
 ## Which items can I receive?
 
@@ -90,11 +105,12 @@ sends "Hidden Package 7".
 |---|---|
 | Progressive Mission | Opens the next locked story marker |
 | Progressive Ken Rosenberg, Progressive Ricardo Diaz and so on | Opens the next locked marker of that contact |
+| Hidden Package | One more of your 100 hidden packages |
 | Hideout Python, Hideout Minigun ... | Makes this weapon appear in the hideouts |
 | Parked Sea Sparrow, Parked Rhino, Parked Hunter | Puts this vehicle where the original would put it |
 | $500 up to $1,000,000 | Money, the same amounts the original pays |
 | Weapons and tools | With ammunition, straight into your hand. While you carry another loaded weapon of the same kind, the new one waits until that one is empty. Everything the gun and tool shops sell is among them |
-| Outfit: ... | You wear it at once. Only for the looks |
+| Clothes: ... | You wear it at once. Only for the looks |
 | Health, Body Armour | Fill you up. While you have no room for them they wait, and come when you need them |
 | Police Bribe | Works at once |
 | Upgrade: Never Get Tired | You can run as long as you like. In the original a side job gives this |
@@ -182,12 +198,11 @@ one of your own of that type in the same space and get in. Yours is not swapped.
 
 | Setting | What it does |
 |---|---|
-| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds grenades, rockets and fire, which is hard |
+| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds melee weapons, grenades, Molotovs, flamethrowers and rocket launchers, which is hard |
 | Random Rampage Weapons | Another weapon that can do the job |
 | Random Weapon Drops | Peds who die drop a random weapon |
 | Random Shop Weapons | The gun and tool shops hand over a random weapon each time you buy one. Off: the one you chose |
 | Random Street Pickups | What lies in the city trades places |
-| Random Hidden Package Places | Hidden packages trade places with those pickups |
 
 ### Colours and weather
 

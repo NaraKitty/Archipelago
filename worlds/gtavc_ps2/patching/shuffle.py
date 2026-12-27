@@ -355,20 +355,6 @@ def street_pickups(script: scm.Script, rng: Random) -> None:
         o.code, o.args = made.code, made.args
 
 
-def packages_anywhere(script: scm.Script, rng: Random) -> None:
-    """Hidden packages and the pickups on the streets share all their places."""
-    packages = [o for part in (script.main, script.missions[0]) for o in part if o.name == "CREATE_COLLECTABLE1"]
-    if len(packages) != len(catalogue.PACKAGES):
-        raise ValueError("the hidden packages are not what they should be")
-    street = _street(script)
-    places = [list(o.args[0:3]) for o in packages] + [list(o.args[-4:-1]) for o in street]
-    rng.shuffle(places)
-    for o, where in zip(packages, places):
-        o.args[0:3] = where
-    for o, where in zip(street, places[len(packages):]):
-        o.args[-4:-1] = where
-
-
 # ---------------------------------------------------------------- voices and texts
 _NOISES = ("CHEER", "OOH")            # and everything without a number in its name
 

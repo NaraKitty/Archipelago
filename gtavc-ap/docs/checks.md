@@ -143,7 +143,7 @@ Buy it. The houses are for sale from the start.
 
 ### Hidden Packages
 
-Pick up what lies at this place. With Random Hidden Package Places that can be another kind of pickup.
+Pick up what lies at this place. It sends what this place holds; your own hidden packages are items.
 
 | Check | Island | Place (x, y) | Paid in the original |
 |---|---|---|---|
@@ -250,20 +250,20 @@ Pick up what lies at this place. With Random Hidden Package Places that can be a
 
 ### Hidden Package Milestones
 
-Find this many hidden packages.
+Have this many hidden packages. With Randomize Hidden Packages, the ones you receive count.
 
-| Check | Island |
-|---|---|
-| 10 Hidden Packages | Everywhere |
-| 20 Hidden Packages | Everywhere |
-| 30 Hidden Packages | Everywhere |
-| 40 Hidden Packages | Everywhere |
-| 50 Hidden Packages | Everywhere |
-| 60 Hidden Packages | Everywhere |
-| 70 Hidden Packages | Everywhere |
-| 80 Hidden Packages | Everywhere |
-| 90 Hidden Packages | Everywhere |
-| 100 Hidden Packages | Everywhere |
+| Check | Island | Paid in the original |
+|---|---|---|
+| 10 Hidden Packages | Everywhere | |
+| 20 Hidden Packages | Everywhere | |
+| 30 Hidden Packages | Everywhere | |
+| 40 Hidden Packages | Everywhere | |
+| 50 Hidden Packages | Everywhere | |
+| 60 Hidden Packages | Everywhere | |
+| 70 Hidden Packages | Everywhere | |
+| 80 Hidden Packages | Everywhere | |
+| 90 Hidden Packages | Everywhere | |
+| 100 Hidden Packages | Everywhere | $100,000 |
 
 ### Rampages
 
@@ -670,3 +670,4 @@ Put it on once.
 | Clothes | You wear them as soon as you stand somewhere and no mission is running | Clothes: Street, Clothes: Soiree, Clothes: Coveralls, Clothes: Country Club, Clothes: Havana, Clothes: Cop, Clothes: Bank Job, Clothes: Casual, Clothes: Mr Vercetti, Clothes: Tracksuit, Clothes: Second Tracksuit, Clothes: Frankie |
 | Traps | Work at once, for a while | Wanted Level Trap, Slow Motion Trap, Fast Forward Trap, Earthquake Trap, Burning Car Trap, Fog Trap, Hurricane Trap, Riot Trap, Boomshine Trap |
 | Upgrades | What a side job gives for good in the original | Upgrade: Never Get Tired, Upgrade: Fireproof, Upgrade: More Armour, Upgrade: More Health, Upgrade: Taxi Boost Jump, Upgrade: Fast Reload |
+| Collectibles | One more of them. Only the ones you receive count, see Randomize Hidden Packages | Hidden Package |

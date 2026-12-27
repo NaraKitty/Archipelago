@@ -51,7 +51,7 @@ class TestDefault(GtaVcTestBase):
     def test_ids_never_change(self):
         """Seeds that are being played depend on these numbers. New ones may only be added."""
         facts = json.dumps([sorted(names.ITEM_IDS.items()), sorted(names.LOCATION_IDS.items())])
-        self.assertEqual(hashlib.sha256(facts.encode()).hexdigest()[:16], "1788727feac3327c")    # version 0.3.0
+        self.assertEqual(hashlib.sha256(facts.encode()).hexdigest()[:16], "32ce3974f04d3915")    # version 0.4.0
 
     def test_groups_cover_everything(self):
         spots = set().union(*(g for n, g in self.world.location_name_groups.items() if n != "Everywhere"))
@@ -165,6 +165,16 @@ class TestStoryOnlyByContact(GtaVcTestBase):
             self.assertBeatable(True)
 
 
+class TestOnlyPackagesAndRewards(GtaVcTestBase):
+    """Every hidden package is an item, so its place is no room for another one, and a parked vehicle comes without a check."""
+    options = {**EVERY_CHECK_OFF, "randomize_hidden_packages": True, "randomize_hideout_rewards": True, "mission_gates": "by_contact",
+               "starting_missions": 1, "randomize_job_rewards": False}
+
+    def test_the_vehicles_are_there_from_the_start(self):
+        self.assertEqual(len(self.multiworld.itempool), len(self.multiworld.get_unfilled_locations(self.player)))
+        self.assertEqual({i.name for i in self.multiworld.precollected_items[self.player]}, set(names.FREE_CARS))
+
+
 class TestAllMissions(GtaVcTestBase):
     options = {"goal": "all_missions", "mission_gates": "by_contact", "side_job_checks": "all"}
 
@@ -218,6 +228,53 @@ class TestHideoutRewardsOff(GtaVcTestBase):
         self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.REWARDS])
 
 
+class TestCollectibles(GtaVcTestBase):
+    def test_everyone_is_an_item(self):
+        for collectible in catalogue.COLLECTIBLES:
+            places = {c.name for c in catalogue.CHECKS if c.category == collectible.category}
+            self.assertEqual((self.pool()[collectible.item], self.here(collectible.category)), (collectible.count, places))
+            self.assertEqual(len(places), collectible.count)
+
+    def test_only_received_ones_open_a_milestone(self):
+        for collectible in catalogue.COLLECTIBLES:
+            milestones = [c for c in catalogue.CHECKS if c.collects == collectible.item]
+            self.assertEqual([c.amount for c in milestones], list(range(10, collectible.count + 1, 10)))
+            for i in range(collectible.count + 1):
+                self.assertEqual([c.name for c in milestones if c.amount <= i], [c.name for c in milestones if self.can_reach_location(c.name)])
+                self.collect(self.world.create_item(collectible.item))
+
+    def test_places_are_open_from_the_start(self):
+        for collectible in catalogue.COLLECTIBLES:
+            for name in self.here(collectible.category):
+                self.assertTrue(self.can_reach_location(name))
+
+    def test_the_patcher_knows(self):
+        self.assertEqual(patchfile.make_choices(self.world).collectible_items, [c.category for c in catalogue.COLLECTIBLES])
+
+
+class TestCollectiblesOff(GtaVcTestBase):
+    options = {CHECK_OPTIONS[c.category]: False for c in catalogue.COLLECTIBLES}
+
+    def test_as_in_the_original(self):
+        """They count when they are picked up, so a milestone needs nothing."""
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.COLLECTIBLES])
+        for collectible in catalogue.COLLECTIBLES:
+            self.assertFalse(self.here(collectible.category))
+            for check in catalogue.CHECKS:
+                if check.collects == collectible.item:
+                    self.assertTrue(self.can_reach_location(check.name))
+        self.assertEqual(patchfile.make_choices(self.world).collectible_items, [])
+
+
+class TestCollectiblesWithoutMilestones(GtaVcTestBase):
+    options = {"package_milestone_checks": False}
+
+    def test_nobody_waits_for_them(self):
+        for collectible in catalogue.COLLECTIBLES:
+            self.assertFalse(self.world.create_item(collectible.item).advancement)
+            self.assertEqual(self.pool()[collectible.item], collectible.count)
+
+
 class TestMoney(GtaVcTestBase):
     def test_as_much_as_the_original_pays(self):
         paid = sum(c.reward for c in catalogue.CHECKS)
@@ -227,7 +284,7 @@ class TestMoney(GtaVcTestBase):
 
     def test_nobody_is_paid_twice(self):
         self.assertEqual(set(self.world.paid_categories),
-                         {catalogue.STORY, catalogue.PACKAGE, catalogue.RAMPAGE, catalogue.STUNT})
+                         {catalogue.STORY, catalogue.PACKAGE, catalogue.RAMPAGE, catalogue.STUNT, catalogue.PACKAGE_REWARD})
 
 
 class TestMoneyWithoutRampages(GtaVcTestBase):
@@ -244,6 +301,24 @@ class TestMoneyOff(GtaVcTestBase):
     def test_no_money(self):
         self.assertEqual(self.world.paid_categories, [])
         self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.CASH])
+
+
+class TestNoRoomForMoney(GtaVcTestBase):
+    options = {**EVERY_CHECK_OFF, "package_milestone_checks": 1, "mission_gates": "in_order", "spare_progressive_missions": 20}
+
+    def test_the_game_pays(self):
+        """Money that is no item has to come from the game itself."""
+        self.assertFalse([n for n in self.pool() if names.ITEMS[n].group == names.CASH])
+        self.assertEqual(self.world.paid_categories, [])
+
+
+class TestExcludedPlaces(GtaVcTestBase):
+    options = {**EVERY_CHECK_OFF, "randomize_hidden_packages": 1, "package_milestone_checks": 1, "mission_gates": "in_order",
+               "starting_missions": 1, "spare_progressive_missions": 20, "exclude_locations": ["80 Hidden Packages", "90 Hidden Packages", "100 Hidden Packages"]}
+
+    def test_there_is_junk_for_them(self):
+        """Hardly anything but collectibles and gates in the pool, and neither of them may lie at such a place."""
+        self.assertGreaterEqual(sum(not i.advancement and not i.useful for i in self.multiworld.itempool), 3)
 
 
 class TestEachCategory(GtaVcTestBase):

@@ -34,7 +34,7 @@ game: Grand Theft Auto Vice City PS2
 requires:
   version: 0.6.8 # Version of Archipelago required for this yaml to work as expected.
   game:
-    Grand Theft Auto Vice City PS2: 0.3.0 # Version of the world required for this yaml to work as expected.
+    Grand Theft Auto Vice City PS2: 0.4.0 # Version of the world required for this yaml to work as expected.
 
 Grand Theft Auto Vice City PS2:
   ################
@@ -200,13 +200,17 @@ Grand Theft Auto Vice City PS2:
     'false': 0
     'true': 50
 
-  hidden_package_checks:
-    # Every hidden package is a check. (100 checks)
+  randomize_hidden_packages:
+    # The hidden packages are in the item pool, so you or anybody else can find and send them. Picking one up in the city
+    # sends what is hidden at that place, and only the packages you receive count. (100 checks, 100 items)
+    # 
+    # Off: hidden packages are as in the original game, and no checks.
     'false': 0
     'true': 50
 
   package_milestone_checks:
-    # Finding 10, 20, 30 and so on up to 100 hidden packages is a check. (10 checks)
+    # Having 10, 20, 30 and so on up to 100 hidden packages is a check. With Randomize Hidden Packages, the ones you
+    # receive count. (10 checks)
     'false': 0
     'true': 50
 
@@ -293,7 +297,7 @@ Grand Theft Auto Vice City PS2:
 
   traps:
     # Which traps can be in the game.
-    ['Burning Car Trap', 'Fog Trap', 'Wanted Level Trap', 'Riot Trap', 'Hurricane Trap', 'Slow Motion Trap', 'Fast Forward Trap', 'Boomshine Trap', 'Earthquake Trap']
+    ['Boomshine Trap', 'Riot Trap', 'Fog Trap', 'Hurricane Trap', 'Wanted Level Trap', 'Earthquake Trap', 'Slow Motion Trap', 'Burning Car Trap', 'Fast Forward Trap']
 
   ###################
   # Random Vehicles #
@@ -383,7 +387,8 @@ Grand Theft Auto Vice City PS2:
   mission_weapons:
     # The weapons of enemies and friends in missions.
     # 
-    # guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard.
+    # guns: everybody has a random gun, sometimes a minigun.
+    # anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard.
     normal: 0
     guns: 50
     anything: 0
@@ -391,7 +396,8 @@ Grand Theft Auto Vice City PS2:
   gang_weapons:
     # The weapons of the gangs in the streets.
     # 
-    # guns: a random gun or bat for each gang. anything: also grenades, rockets and fire, which is hard.
+    # guns: each gang has a random gun, sometimes a minigun.
+    # anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard.
     normal: 0
     guns: 50
     anything: 0
@@ -399,7 +405,8 @@ Grand Theft Auto Vice City PS2:
   police_weapons:
     # The weapons of the police, the FBI and the army.
     # 
-    # guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard.
+    # guns: everybody has a random gun, sometimes a minigun.
+    # anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard.
     normal: 50
     guns: 0
     anything: 0
@@ -422,12 +429,6 @@ Grand Theft Auto Vice City PS2:
 
   random_street_pickups:
     # The pickups in the city are shuffled: weapons, health, body armour, adrenaline and bribes trade places.
-    'false': 0
-    'true': 50
-
-  random_package_places:
-    # Hidden packages trade places with the pickups that lie around in the city. A check belongs to the place: the
-    # pickup you find where hidden package 7 used to be sends the check "Hidden Package 7".
     'false': 0
     'true': 50
 

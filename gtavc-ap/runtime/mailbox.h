@@ -84,6 +84,8 @@ struct mailbox {
 #define ITEM_DRUNK 17   /* value: how much, up to 255; extra: how late the sticks answer */
 #define ITEM_DRESS 18   /* value: number of the outfit; put on as soon as the player stands somewhere */
 #define ITEM_UPGRADE 24 /* value: number in catalogue.UPGRADES; what a side job of the original gives for good */
+/* the add-on itself */
+#define ITEM_COLLECT 25 /* value: number in catalogue.COLLECTIBLES, extra: how many there are. The game counts one more */
 
 /* How a location is found out: script variable `variable` is at least `least`. variable 0 = found by its place. */
 struct check {
@@ -155,4 +157,6 @@ struct look {
 #define OPTION_NO_PACKAGE_MONEY 1 /* the money for hidden packages is somebody's item */
 #define OPTION_AUTOSAVE 4         /* file 8 is written after every passed mission */
 #define OPTION_FIRST_BUY 8        /* the first purchase in a gun shop only sends the location */
+#define OPTION_NO_PRIZE 16        /* the money for all hidden packages together is somebody's item */
+#define OPTION_COLLECT 256        /* << number in catalogue.COLLECTIBLES: these are items, and what lies around does not count */
 #endif

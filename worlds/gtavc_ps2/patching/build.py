@@ -73,7 +73,7 @@ class Settings:
     shop_checks: List[str] = field(default_factory=list)    # shops whose goods are checks: the first purchase only sends it
     logos: List[str] = field(default_factory=lambda: list(catalogue.CATEGORIES))  # checks to pick up that this seed has
     street_pickups: bool = False
-    packages_anywhere: bool = False
+    collectible_items: List[str] = field(default_factory=list)      # what only counts when it was received
     rc_cars: bool = False
     job_cars: bool = False              # races, side missions and side jobs exchange the vehicle
     parked_cars: bool = False
@@ -106,6 +106,7 @@ class Settings:
     def from_json(cls, text: str) -> "Settings":
         data = json.loads(text)
         data.pop("fade_colours", None)      # a setting of version 0.2.0 that is gone: fades are always black
+        data.pop("packages_anywhere", None) # one of version 0.3.0 that is gone
         data.setdefault("job_rewards", False)   # up to version 0.2.2 there were no such items
         data.setdefault("logos", [])
         known = {f.name for f in fields(cls)}
@@ -203,8 +204,6 @@ def _script(original: bytes, settings: Settings) -> Tuple[bytes, missions.State,
     order = settings.order or {n: n for n in story.SLOT}
 
     # first what only changes contents, because it looks for the original's instructions
-    if settings.packages_anywhere:
-        shuffle.packages_anywhere(script, _random(settings, "packages"))
     if settings.street_pickups:
         shuffle.street_pickups(script, _random(settings, "pickups"))
     if settings.mission_cars:
@@ -270,7 +269,9 @@ def _program(original: bytes, settings: Settings, state: missions.State, rc_car:
         voices=shuffle.ped_voices(_random(settings, "ped voices")) if settings.ped_voices else (),
         options=(program.NO_PACKAGE_MONEY if catalogue.PACKAGE in settings.paid_categories else 0)
                 | (program.AUTOSAVE if settings.autosave else 0)
-                | (program.FIRST_BUY if catalogue.GUN_SHOP in settings.shop_checks else 0),
+                | (program.FIRST_BUY if catalogue.GUN_SHOP in settings.shop_checks else 0)
+                | (program.NO_PRIZE if catalogue.PACKAGE_REWARD in settings.paid_categories else 0)
+                | sum(program.COLLECT << i for i, c in enumerate(catalogue.COLLECTIBLES) if c.category in settings.collectible_items),
         hud=COLOURS[settings.hud_colours], menu=COLOURS[settings.menu_colours], markers=COLOURS[settings.marker_colours], glow=COLOURS[settings.pickup_colours],
         trails=program.NORMAL if settings.trail_colours == "random" else COLOURS[settings.trail_colours],
         vehicles=program.RAINBOW if settings.car_colours == "rainbow" else program.NORMAL,
@@ -294,7 +295,7 @@ def _program(original: bytes, settings: Settings, state: missions.State, rc_car:
     return program.attach_addon(program.apply_edits(original, edits), code, addon)
 
 
-# the places of what the game does not always let the player take (packages can be exchanged for guns): walking into it is enough as long as it is a check
+# the places of what the game does not always let the player take: walking into it is enough as long as it is a check
 ALWAYS_TAKEN = (catalogue.PACKAGE, catalogue.STREET_WEAPON, catalogue.STREET_ITEM, catalogue.HIDEOUT)
 
 

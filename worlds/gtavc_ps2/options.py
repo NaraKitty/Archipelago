@@ -132,13 +132,17 @@ class PropertyChecks(DefaultOnToggle):
     display_name = "Property Checks"
 
 
-class HiddenPackageChecks(DefaultOnToggle):
-    """Every hidden package is a check. (100 checks)"""
-    display_name = "Hidden Package Checks"
+class RandomizeHiddenPackages(DefaultOnToggle):
+    """The hidden packages are in the item pool, so you or anybody else can find and send them. Picking one up in the city
+    sends what is hidden at that place, and only the packages you receive count. (100 checks, 100 items)
+
+    Off: hidden packages are as in the original game, and no checks."""
+    display_name = "Randomize Hidden Packages"
 
 
 class PackageMilestoneChecks(DefaultOnToggle):
-    """Finding 10, 20, 30 and so on up to 100 hidden packages is a check. (10 checks)"""
+    """Having 10, 20, 30 and so on up to 100 hidden packages is a check. With Randomize Hidden Packages, the ones you
+    receive count. (10 checks)"""
     display_name = "Hidden Package Milestone Checks"
 
 
@@ -324,21 +328,24 @@ class WeaponChoice(Choice):
 class MissionWeapons(WeaponChoice):
     """The weapons of enemies and friends in missions.
 
-    guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard."""
+    guns: everybody has a random gun, sometimes a minigun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard."""
     display_name = "Mission Weapons"
 
 
 class GangWeapons(WeaponChoice):
     """The weapons of the gangs in the streets.
 
-    guns: a random gun or bat for each gang. anything: also grenades, rockets and fire, which is hard."""
+    guns: each gang has a random gun, sometimes a minigun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard."""
     display_name = "Gang Weapons"
 
 
 class PoliceWeapons(WeaponChoice):
     """The weapons of the police, the FBI and the army.
 
-    guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard."""
+    guns: everybody has a random gun, sometimes a minigun.
+    anything: melee weapons, grenades, Molotovs, flamethrowers and rocket launchers are possible too, which is hard."""
     display_name = "Police Weapons"
     default = 0
 
@@ -362,12 +369,6 @@ class RandomShopWeapons(DefaultOnToggle):
 class RandomStreetPickups(DefaultOnToggle):
     """The pickups in the city are shuffled: weapons, health, body armour, adrenaline and bribes trade places."""
     display_name = "Random Street Pickups"
-
-
-class RandomPackagePlaces(DefaultOnToggle):
-    """Hidden packages trade places with the pickups that lie around in the city. A check belongs to the place: the
-    pickup you find where hidden package 7 used to be sends the check "Hidden Package 7"."""
-    display_name = "Random Hidden Package Places"
 
 
 # ---------------------------------------------------------------- looks
@@ -504,7 +505,7 @@ class GtaVcOptions(PerGameCommonOptions):
     randomize_hideout_rewards: RandomizeHideoutRewards
     side_mission_checks: SideMissionChecks
     property_checks: PropertyChecks
-    hidden_package_checks: HiddenPackageChecks
+    randomize_hidden_packages: RandomizeHiddenPackages
     package_milestone_checks: PackageMilestoneChecks
     rampage_checks: RampageChecks
     stunt_checks: StuntChecks
@@ -541,7 +542,6 @@ class GtaVcOptions(PerGameCommonOptions):
     random_weapon_drops: RandomWeaponDrops
     random_shop_weapons: RandomShopWeapons
     random_street_pickups: RandomStreetPickups
-    random_package_places: RandomPackagePlaces
 
     hud_colours: HudColours
     menu_colours: MenuColours
@@ -564,7 +564,7 @@ option_groups = [
     OptionGroup("Missions", [RandomizeMissions, KeepLastMission, MissionGates, StartingMissions,
                              SpareProgressiveMissions, AfterMission, AfterDeath, Autosave]),
     OptionGroup("Checks And Items", [RandomizeMoney, PropertyPrices, RandomizeHideoutRewards, SideMissionChecks,
-                                     PropertyChecks, HiddenPackageChecks, PackageMilestoneChecks, RampageChecks,
+                                     PropertyChecks, RandomizeHiddenPackages, PackageMilestoneChecks, RampageChecks,
                                      StuntChecks, RobberyChecks, ImportChecks, SideJobChecks, RandomizeJobRewards, StreetWeaponChecks,
                                      StreetPickupChecks, GunShopChecks, ToolShopChecks, ClothingShopChecks, TrapChance,
                                      Traps]),
@@ -573,7 +573,7 @@ option_groups = [
     OptionGroup("Random Characters", [PlayerModel, RandomMissionCharacters, RandomCutsceneCharacters, RandomPedestrians,
                                   RandomPedVoices, RandomVoiceLines]),
     OptionGroup("Random Weapons And Pickups", [MissionWeapons, GangWeapons, PoliceWeapons, RandomRampageWeapons,
-                                               RandomWeaponDrops, RandomShopWeapons, RandomStreetPickups, RandomPackagePlaces]),
+                                               RandomWeaponDrops, RandomShopWeapons, RandomStreetPickups]),
     OptionGroup("Random Colours And Weather", [HudColours, MenuColours, MarkerColours, PickupColours, ExplosionColours, StreetLampColours, LaserColours, TrailsColours,
                                  RainbowSpeed, RandomWeather, RiotWeather, RandomTimecycle,
                                  RandomRadarIcons, RandomCheats, Widescreen]),
@@ -587,7 +587,7 @@ PATCH_TOGGLES = {
     "random_ped_voices": "ped_voices", "random_voice_lines": "voice_lines",
     "random_rampage_weapons": "rampage_weapons", "random_weapon_drops": "weapon_drops", "random_shop_weapons": "shop_weapons",
     "random_street_pickups": "street_pickups",
-    "random_package_places": "packages_anywhere", "random_weather": "weather", "random_timecycle": "sky",
+    "random_weather": "weather", "random_timecycle": "sky",
     "widescreen": "widescreen", "randomize_hideout_rewards": "hideout_items",
     "random_radar_icons": "radar_icons", "random_cheats": "cheats",
     "randomize_job_rewards": "job_rewards",
