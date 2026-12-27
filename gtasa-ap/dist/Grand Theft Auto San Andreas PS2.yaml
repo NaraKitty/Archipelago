@@ -1,0 +1,641 @@
+﻿# Q. What is this file?
+# A. This file contains options which allow you to configure your multiworld experience while allowing
+#    others to play how they want as well.
+#
+# Q. How do I use it?
+# A. The options in this file are weighted. This means the higher number you assign to a value, the
+#    more chances you have for that option to be chosen. For example, an option like this:
+#
+#    map_shuffle:
+#      on: 5
+#      off: 15
+#
+#    Means you have 5 chances for map shuffle to occur, and 15 chances for map shuffle to be turned
+#    off.
+#
+# Q. I've never seen a file like this before. What characters am I allowed to use?
+# A. This is a .yaml file. You are allowed to use most characters.
+#    To test if your yaml is valid or not, you can use this website:
+#        http://www.yamllint.com/
+#    You can also verify that your Archipelago options are valid at this site:
+#        https://archipelago.gg/check
+
+# Your name in-game, limited to 16 characters.
+#     {player} will be replaced with the player's slot number.
+#     {PLAYER} will be replaced with the player's slot number, if that slot number is greater than 1.
+#     {number} will be replaced with the counter value of the name.
+#     {NUMBER} will be replaced with the counter value of the name, if the counter value is greater than 1.
+name: Player{number}
+
+# Used to describe your yaml. Useful if you have multiple files.
+description: Default Grand Theft Auto San Andreas PS2 Template
+
+game: Grand Theft Auto San Andreas PS2
+requires:
+  version: 0.6.8 # Version of Archipelago required for this yaml to work as expected.
+  game:
+    Grand Theft Auto San Andreas PS2: 0.3.0 # Version of the world required for this yaml to work as expected.
+
+Grand Theft Auto San Andreas PS2:
+  ################
+  # Game Options #
+  ################
+  progression_balancing:
+    # A system that can move progression earlier, to try and prevent the player from getting stuck and bored early.
+    # 
+    # A lower setting means more getting stuck. A higher setting means less getting stuck.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 99
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-99: 0 # random value between 0 and 99
+    disabled: 0 # equivalent to 0
+    normal: 50 # equivalent to 50
+    extreme: 0 # equivalent to 99
+
+  accessibility:
+    # Set rules for reachability of your items/locations.
+    # 
+    # **Full:** ensure everything can be reached and acquired.
+    # 
+    # **Minimal:** ensure what is needed to reach your goal can be acquired.
+    full: 50
+    minimal: 0
+
+  goal:
+    # What finishes your game.
+    # 
+    # last_mission: pass the mission at the last marker of the story, the third part of End Of The Line.
+    # all_missions: pass the missions at all 99 story markers.
+    last_mission: 50
+    all_missions: 0
+
+  death_link:
+    # When you die, everyone who enabled death link dies. Of course, the reverse is true too.
+    'false': 50
+    'true': 0
+
+  ############
+  # Missions #
+  ############
+  randomize_missions:
+    # Every story marker starts a random story mission, the very first one included. The markers stay where they are and
+    # come up in their normal order.
+    # 
+    # Off: every marker starts its own mission.
+    'false': 0
+    'true': 50
+
+  keep_last_mission:
+    # The third part of End Of The Line is always played at the last marker, even with random missions.
+    'false': 50
+    'true': 0
+
+  mission_gates:
+    # Locks story markers behind items that can be anywhere in the multiworld.
+    # 
+    # off: passing a mission opens the next one, as in the original game.
+    # in_order: every item is a Progressive Mission and opens the next locked marker of the story.
+    # by_contact: every contact has items of their own. The second Progressive Cesar Vialpando opens Cesar's second mission.
+    # The three parts of End Of The Line count as one mission: one item opens all three.
+    # 
+    # Whatever you choose, three markers also wait until you have bought a property, as in the original game: Zero's RC Shop,
+    # Wang Cars and the airstrip at Verdant Meadows.
+    'off': 0
+    in_order: 50
+    by_contact: 0
+
+  starting_missions:
+    # How many story markers are not locked at the start. Only for mission progression gates.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 40
+    5: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-40: 0 # random value between 1 and 40
+
+  spare_progressive_missions:
+    # More Progressive Mission items than needed, so that the last ones do not hold you up. Only for gates in order.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 30
+    5: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-30: 0 # random value between 0 and 30
+
+  story_locks:
+    # Side content opens where the original game opens it. These markers have to be passed first:
+    # 
+    # Restaurants, barbers and tattoo parlors: Ryder. Gyms: Drive-thru. Binco, ProLaps and Sub Urban: Nines and AK's.
+    # Ammu-Nation with its shooting range: Doberman. Denise: Burning Desire. Helena: The Green Sabre. Trucking: Tanker Commander.
+    # Zip and the houses of San Fierro: Are you going to San Fierro? Zero's shop: Wear Flowers in your Hair.
+    # Driving, boat and bike school: Deconstruction. Valet parking: 555 WE TIP. Import and export: Customs Fast Track.
+    # Wang Cars: Yay Ka-Boom-Boom, and the driving school. The airstrip and the pilot school: Verdant Meadows.
+    # Races: Verdant Meadows, and the driving school. Victim and the houses of Las Venturas: the pilot school.
+    # The quarry: Explosive Situation. Didier Sachs: Saint Mark's Bistro.
+    # The whole map is open from the start, and with it tags, snapshots, horseshoes, oysters, stunts, pickups, the other side jobs,
+    # the stadiums, the challenges and everything that only waits for another part of the state in the original.
+    # 
+    # Off: all side content is open from the start.
+    'false': 0
+    'true': 50
+
+  after_mission:
+    # Where you are after passing a mission.
+    # 
+    # original_ending: where the original mission of that marker would have ended.
+    # at_marker: at the marker where you started it.
+    # stay: wherever the mission left you.
+    original_ending: 50
+    at_marker: 0
+    stay: 0
+
+  after_death:
+    # Where you respawn when you get wasted in a story mission. When you get busted, the same goes for the police stations.
+    # 
+    # hospital_near_marker: in the hospital closest to the marker where you started it, whichever city that is.
+    # at_marker: at that marker.
+    # hospital_near_you: in the hospital closest to the place where you died, wherever the random mission has led you.
+    hospital_near_marker: 50
+    at_marker: 0
+    hospital_near_you: 0
+
+  autosave:
+    # The game saves itself in file 8 after every passed mission. Files 1 to 7 are yours. All files of this seed are
+    # apart from those of the normal game and of other seeds.
+    'false': 0
+    'true': 50
+
+  ####################
+  # Checks And Items #
+  ####################
+  randomize_money:
+    # The money that story missions, unique stunts, snapshots, horseshoes and oysters pay becomes items in the multiworld,
+    # and they no longer pay it themselves. This goes for everything that is a check in your game. Races, side jobs,
+    # burglaries, casinos and your businesses still pay.
+    # 
+    # Off: they pay as always.
+    'false': 0
+    'true': 50
+
+  property_prices:
+    # What the 3 businesses and 29 houses cost, in percent of their price in the original game. The story needs the three
+    # businesses, which cost 160,000 dollars there. 0 makes them all free.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 100
+    50: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-100: 0 # random value between 0 and 100
+
+  randomize_stash_weapons:
+    # The weapons that wait for who has found all gang tags, snapshots and horseshoes become items: in the Johnson house, the
+    # garage in Doherty and in front of the Four Dragons Casino. Each one appears once you receive its item, and picking it up
+    # for the first time is a check. (12 checks)
+    # 
+    # Off: they appear as in the original game.
+    'false': 0
+    'true': 50
+
+  side_mission_checks:
+    # Missions outside the story are checks: the gyms' trainers, the two stadiums, the BMX, NRG-500 and Chiliad challenges,
+    # the triathlon and the shooting range. (17 checks)
+    'false': 0
+    'true': 50
+
+  race_checks:
+    # Every street, air and off-road race is a check when you win it. (22 checks)
+    'false': 0
+    'true': 50
+
+  school_checks:
+    # Every lesson of the driving, pilot, boat and bike schools is a check when you pass it. (33 checks)
+    'false': 0
+    'true': 50
+
+  school_gold_checks:
+    # A gold medal in a lesson of the four schools is a check of its own. That is hard. (33 checks)
+    'false': 50
+    'true': 0
+
+  property_checks:
+    # Every business and house is a check when you buy it. (32 checks)
+    'false': 0
+    'true': 50
+
+  export_checks:
+    # Every vehicle on the three export lists at the docks of San Fierro is a check. (30 checks)
+    'false': 0
+    'true': 50
+
+  side_job_checks:
+    # Steps of the side jobs are checks: taxi, paramedic, firefighter, vigilante, burglary, pimping, trucking, quarry, valet
+    # parking, freight trains and the couriers.
+    # 
+    # some: the first steps of each, like 20 fares and level 6 of the emergency jobs. (28 checks)
+    # all: everything up to the end of each job, like 50 fares and level 12 of the emergency jobs. (58 checks)
+    'off': 0
+    some: 50
+    all: 0
+
+  randomize_job_rewards:
+    # What the side jobs give for good becomes items: never getting tired, being fireproof, more armor, more health and nitro in every taxi.
+    # The jobs no longer give it themselves. Finishing such a job sends a check instead, also when Side Job
+    # Checks is on "some": like level 12 of the emergency jobs and 50 fares.
+    # 
+    # Off: the jobs give it as in the original game.
+    'false': 0
+    'true': 50
+
+  gang_tag_checks:
+    # Every gang tag in Los Santos is a check when you spray over it. (100 checks)
+    'false': 0
+    'true': 50
+
+  snapshot_checks:
+    # Every snapshot in San Fierro is a check when you take it: photograph the Archipelago logo that turns there. (50 checks)
+    'false': 0
+    'true': 50
+
+  horseshoe_checks:
+    # Every horseshoe in Las Venturas is a check. (50 checks)
+    'false': 0
+    'true': 50
+
+  oyster_checks:
+    # Every oyster in the waters of San Andreas is a check. (50 checks)
+    'false': 0
+    'true': 50
+
+  collection_milestone_checks:
+    # Every tenth gang tag, snapshot, horseshoe, oyster and unique stunt is a check. (32 checks)
+    'false': 0
+    'true': 50
+
+  stunt_checks:
+    # Every unique stunt jump is a check. (70 checks)
+    'false': 0
+    'true': 50
+
+  street_weapon_checks:
+    # Every weapon that lies around in the state is a check the first time you pick it up. (252 checks)
+    'false': 0
+    'true': 50
+
+  street_pickup_checks:
+    # Every body armor and police bribe that lies around in the state is a check the first time. (95 checks)
+    'false': 0
+    'true': 50
+
+  gun_shop_checks:
+    # Everything that Ammu-Nation sells is a check. The first time you buy a thing, you pay for it and only send the check.
+    # From the second time on you get the weapon. The same weapons are also items that others can send you: they are junk,
+    # but useful. (16 checks)
+    'false': 0
+    'true': 50
+
+  restaurant_checks:
+    # Every meal of the three restaurants is a check the first time you buy it. You have to pay for it, and you eat it. The same
+    # meals are also items that others can send you: they heal. (12 checks)
+    'false': 0
+    'true': 50
+
+  clothing_shop_checks:
+    # Everything the clothes shops, barbers and tattoo parlors sell is a check the first time you buy it. You have to pay for it,
+    # and it is a lot. The same clothes, haircuts and tattoos are also items: they are junk, but you wear them as soon as they
+    # arrive. (322 checks)
+    'false': 50
+    'true': 0
+
+  girlfriend_checks:
+    # 50 and 100 percent with each girlfriend you can meet on the street are checks. That takes many dates. (10 checks)
+    'false': 50
+    'true': 0
+
+  territory_checks:
+    # Taking over territories in Los Santos is a check up to 30 of them. Gang wars start when the mission at the marker of
+    # Doberman is passed. (10 checks)
+    'false': 50
+    'true': 0
+
+  trap_chance:
+    # How many percent of the filler items are traps.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 100
+    10: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-100: 0 # random value between 0 and 100
+
+  traps:
+    # Which traps can be in the game.
+    ['Flat Tires Trap', 'Sandstorm Trap', 'Slow Motion Trap', 'Wanted Level Trap', 'Earthquake Trap', 'Drunk Trap', 'Riot Trap', 'Burning Car Trap', 'Fast Food Trap', 'Fog Trap', 'Fast Forward Trap', 'Thunderstorm Trap']
+
+  ###################
+  # Random Vehicles #
+  ###################
+  random_mission_vehicles:
+    # Vehicles that missions use are random ones of a kind that fits. A car with four doors is only swapped for another one
+    # with four doors, so everybody fits in.
+    'false': 0
+    'true': 50
+
+  random_sub_mission_vehicles:
+    # Races, the stadium events, the courier, stunt and mountain bike courses and the side jobs put you into another vehicle of the
+    # same type the moment they start: press R3 in a taxi and it is a Merit. It is a new one every time, and after a side job you
+    # get yours back. Nothing asks for a certain vehicle while they run. Firefighter keeps its fire truck, because of the water
+    # cannon, and airplanes stay as well. A course starts in its own parking space: get into the bike that waits there, or park
+    # any bike of your own in the same space and get on. Your own one is not swapped, and no course asks for cycling skill.
+    'false': 0
+    'true': 50
+
+  random_parked_vehicles:
+    # Parked vehicles are random. The ones that belong to a mission or a side job stay.
+    'false': 0
+    'true': 50
+
+  random_traffic:
+    # Which vehicles drive where is random, gang cars included.
+    'false': 0
+    'true': 50
+
+  vehicle_colours:
+    # The colours of all vehicles.
+    # 
+    # new: every model has new colours to choose from.
+    # rainbow: all vehicles run through the colours of the rainbow.
+    normal: 0
+    new: 50
+    rainbow: 0
+
+  ###############################
+  # Random Characters And Sound #
+  ###############################
+  player_look:
+    # What CJ, the player's character, looks like.
+    # 
+    # normal: as in the original.
+    # random_clothes: random clothes, with random hair and tattoos.
+    # random_peds: he is a random ped, a random story character or a random character from the cutscenes.
+    # both: sometimes random clothes, sometimes a random ped.
+    # In the cutscenes, and inside shops and houses once he changes his clothes, CJ is himself, in the clothes he wears.
+    normal: 0
+    random_clothes: 0
+    random_peds: 0
+    both: 50
+
+  player_look_changes:
+    # When Player Look changes CJ.
+    # 
+    # at_the_start: once, when the game begins. He keeps that look.
+    # every_mission: with every mission he starts.
+    at_the_start: 0
+    every_mission: 50
+
+  random_mission_characters:
+    # The characters in missions are random: pedestrians, or characters from the cutscenes.
+    'false': 0
+    'true': 50
+
+  random_cutscene_characters:
+    # The characters in the cutscenes are random: other cutscene characters, or pedestrians.
+    'false': 0
+    'true': 50
+
+  random_pedestrians:
+    # Which pedestrians walk where is random, in every part of the state.
+    'false': 0
+    'true': 50
+
+  random_ped_voices:
+    # Pedestrians have random voices.
+    'false': 0
+    'true': 50
+
+  random_voice_lines:
+    # The voice lines of the story are shuffled, together with their subtitles. Instructions stay readable.
+    'false': 50
+    'true': 0
+
+  random_radio_songs:
+    # The songs of the ten music stations are shuffled across all of them: K-Rose can play what belongs to Radio Los Santos. A
+    # song keeps its own opening and ending, so the DJ who talks over it moves along. WCTR and the news stay as they are.
+    'false': 0
+    'true': 50
+
+  ##############################
+  # Random Weapons And Pickups #
+  ##############################
+  mission_weapons:
+    # The weapons of enemies and friends in missions.
+    # 
+    # guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard.
+    normal: 0
+    guns: 50
+    anything: 0
+
+  gang_weapons:
+    # The weapons of the gangs in the streets.
+    # 
+    # guns: a random gun or bat for each gang. anything: also grenades, rockets and fire, which is hard.
+    normal: 0
+    guns: 50
+    anything: 0
+
+  police_weapons:
+    # The weapons of the police, the FBI and the army.
+    # 
+    # guns: a random gun for everybody. anything: also grenades, rockets and fire, which is hard.
+    normal: 50
+    guns: 0
+    anything: 0
+
+  random_weapon_drops:
+    # Peds who die drop a random weapon instead of their own.
+    'false': 0
+    'true': 50
+
+  random_shop_weapons:
+    # Ammu-Nation hands over a random weapon every time you buy one there. With the checks for what they sell, the first
+    # purchase of each thing still only sends its check.
+    'false': 0
+    'true': 50
+
+  random_street_pickups:
+    # The pickups in the state are shuffled: weapons, body armor and bribes trade places. Parachutes, spray cans and the
+    # camera in Ganton stay.
+    'false': 0
+    'true': 50
+
+  random_horseshoe_places:
+    # Horseshoes trade places with the pickups that lie around in the state. A check belongs to the place: the pickup you find
+    # where horseshoe 7 used to be sends the check "Horseshoe 7".
+    'false': 0
+    'true': 50
+
+  ##############################
+  # Random Colours And Weather #
+  ##############################
+  hud_colours:
+    # The colours of the HUD.
+    # 
+    # static: random colours that stand still. When the HUD hides and comes back (after a cutscene, a scripted scene in a mission or
+    # the pause menu) it has other ones.
+    # one_set: random colours that stay the same for the whole game.
+    # rainbow: they run through the colours of the rainbow all the time.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  menu_colours:
+    # The colours of the texts, the bars and what is selected in the pause menu. Pictures, backgrounds and shadows stay as they
+    # are. The choices are the same as for the HUD; static colours change every time you open the menu.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  marker_colours:
+    # The colours of mission markers and of the blips on the radar. The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  pickup_colours:
+    # The glow of pickups. The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  street_lamp_colours:
+    # The street lamps and the other lights of the city, with the light they throw on the ground. Every lamp has a colour of its own.
+    # The choices are the same as for the HUD.
+    normal: 0
+    static: 0
+    one_set: 0
+    rainbow: 50
+
+  trails_colours:
+    # The colour filter over the whole screen. San Andreas has no Trails setting like the older games, but this filter, which
+    # changes with the weather and the time of day.
+    # 
+    # weather: every weather has a random colour of its own that stands still, like the random colours of the sky.
+    # static: a random colour, and another one every time the HUD hides and comes back.
+    # rainbow: they run through the colours of the rainbow all the time.
+    normal: 0
+    weather: 50
+    static: 0
+    rainbow: 0
+
+  rainbow_speed:
+    # How fast rainbow colours change. 12 takes about four seconds for a full round.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 60
+    12: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-60: 0 # random value between 1 and 60
+
+  random_weather:
+    # The weather comes in a random order, the same in every part of the state, sandstorms included.
+    'false': 0
+    'true': 50
+
+  riot_weather:
+    # Riots are one more kind of weather: for about a minute all peds fight each other, and then it is
+    # over. They come with normal and with random weather, but not while a mission is running.
+    # 
+    # sometimes: 4 of 64 hours in the game. often: 12 of 64.
+    never: 0
+    sometimes: 50
+    often: 0
+
+  random_timecycle:
+    # The timecycle is random: wild colours for sky, light and clouds, at every hour and in every weather.
+    'false': 0
+    'true': 50
+
+  random_radar_icons:
+    # The icons on the radar are shuffled: Sweet's could stand for a barber. They stay the same for the whole game.
+    'false': 50
+    'true': 0
+
+  random_cheats:
+    # The button codes of the cheats are shuffled, so a code does what another one did.
+    'false': 50
+    'true': 0
+
+  widescreen:
+    # The game's widescreen setting shows more at the sides instead of cutting off above and below, and the HUD keeps
+    # its shape. A new game starts in the original 4:3. Switch Wide Screen on in the game's display settings if you want it: the save
+    # keeps it, and the client has PCSX2 show the disc in 16:9 from its next start on.
+    # 
+    # Off: the original widescreen setting.
+    'false': 0
+    'true': 50
+
+  ###########################
+  # Item & Location Options #
+  ###########################
+  local_items:
+    # Forces these items to be in their native world.
+    []
+
+  non_local_items:
+    # Forces these items to be outside their native world.
+    []
+
+  start_inventory:
+    # Start with the specified amount of these items. Example: {Bomb: 1, Arrow: 3}
+    {}
+
+  start_inventory_from_pool:
+    # Start with the specified amount of these items and don't place them in the world. Example: {Bomb: 1, Arrow: 3}
+    # 
+    # The game decides what the replacement items will be.
+    {}
+
+  start_hints:
+    # Start with these item's locations prefilled into the ``!hint`` command.
+    []
+
+  start_location_hints:
+    # Start with these locations and their item prefilled into the ``!hint`` command.
+    []
+
+  exclude_locations:
+    # Prevent these locations from having an important item.
+    []
+
+  priority_locations:
+    # Prevent these locations from having an unimportant item.
+    []
+
+  item_links:
+    # Share part of your item pool with other players.
+    []
+
+  plando_items:
+    # Generic items plando.
+    []
