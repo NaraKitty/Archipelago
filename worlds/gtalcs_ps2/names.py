@@ -12,7 +12,7 @@ GAME = "Grand Theft Auto Liberty City Stories PS2"
 BASE = 2142300000   # the disc's serial number is SLUS-21423
 
 MONEY, ADD, SET, WEAPON, HEALTH, ARMOUR, WANTED, CLEAN, WEATHER, CAR, SLOW, FAST, KILL, SHAKE, FIRE, RIOT, DRUNK, _, DRESS = range(1, 20)     # 18 is the add-on's own
-UPGRADE = 24
+UPGRADE, COLLECT = 24, 25
 # What happens at one moment only: a save that is behind does not get these a second time.
 MOMENTS = {WANTED, CLEAN, WEATHER, CAR, SLOW, FAST, SHAKE, FIRE, RIOT, DRUNK, DRESS}
 
@@ -27,8 +27,8 @@ class ItemData(NamedTuple):
     weight: int = 0     # how often it fills a free place
 
 
-GATES, REWARDS, OUTFITS, CASH, WEAPONS, HELP, VEHICLES, TRAPS, UPGRADES = (
-    "Mission Progress", "Safe House Rewards", "Outfits", "Money", "Weapons", "Supplies", "Vehicles", "Traps", "Upgrades")
+GATES, REWARDS, OUTFITS, CASH, WEAPONS, HELP, VEHICLES, TRAPS, UPGRADES, COLLECTIBLES = (
+    "Mission Progress", "Safe House Rewards", "Outfits", "Money", "Weapons", "Supplies", "Vehicles", "Traps", "Upgrades", "Collectibles")
 
 PROGRESSIVE = "Progressive Mission"
 CONTACT_ITEMS: Dict[str, str] = {c.key: f"Progressive {c.name}" for c in story.CONTACTS}
@@ -67,6 +67,9 @@ for _i, (_name, _kind, _value, _extra) in enumerate((
 UPGRADE_ITEMS: Tuple[str, ...] = tuple(f"Upgrade: {name}" for name, _ in catalogue.UPGRADES)
 UPGRADE_CHECKS = {check for _, check in catalogue.UPGRADES}
 ITEMS.update({name: ItemData(350 + i, UPGRADES, UPGRADE, i) for i, name in enumerate(UPGRADE_ITEMS)})
+# the collectibles themselves; the game counts them up to `extra`
+COLLECTIBLE: Dict[str, catalogue.Collectible] = {c.item: c for c in catalogue.COLLECTIBLES}
+ITEMS.update({c.item: ItemData(380 + i, COLLECTIBLES, COLLECT, i, c.count) for i, c in enumerate(catalogue.COLLECTIBLES)})
 
 ITEM_IDS: Dict[str, int] = {name: BASE + d.code for name, d in ITEMS.items()}
 ITEM_NAMES: Dict[int, str] = {code: name for name, code in ITEM_IDS.items()}

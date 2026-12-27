@@ -76,6 +76,19 @@ world, so this page only says what is different here.
 A pickup belongs to its **exact** place: the script and the check are compared bit by bit, and the patcher refuses to
 build a disc if one check has no pickup.
 
+## Hidden packages
+
+- The original's script does everything itself. A thread (`H_PACKS`) marks each package that was picked up in $11 to $110 and counts in
+  $561. It shows the text, pays, and hands out a reward for every tenth: $111 to $120. Only the marks are saved. After loading, mission 1 of
+  the script puts back the packages without a mark and counts the others. Command 05F0 gives the number to the statistics (0x408F04).
+- With packages as items, $561 only holds the received ones. The add-on counts them in a saved variable of ours, behind the bits of the checks,
+  and writes the number into $561 and the statistics. The patch takes all counting and the texts out of the thread and out of mission 1
+  (`world.packages_as_items`), and mission 1 starts $561 with our variable.
+- The rewards are looked at in every round of the thread, not only after a pickup. When many packages come at once, the rewards follow one
+  after the other.
+- The original puts no packages back once all ten rewards were given, and ends the thread. With packages as items, places may still
+  be left then, so both of that is gone.
+
 ## Shops and side missions
 
 - The first purchase of a thing is caught where the original hands it over: the money is taken, the mark for the check is set and

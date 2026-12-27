@@ -6,12 +6,15 @@
 The markers' scripts are executed instruction by instruction from the finished MAIN.SCM. With the items the logic has
 collected so far, exactly those missions have to start that the logic calls reachable: one more would let the player
 run ahead, one less could end the game for good.
+
+The hidden packages are played as well, with saving and loading: see packages().
 """
 import os
 import random
 import sys
 import time
 import warnings
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 AP = os.environ["AP_SOURCE"]
@@ -37,6 +40,9 @@ class Machine:
         self.script, self.vars = script, {1118: 1, 1119: 1, 1120: 1}       # all islands are open
         self.place = {id(label): (part, i) for part in [script.main] + script.missions for i, o in enumerate(part) for label in o.labels}
         self.launched = None
+        self.loaded, self.lies, self.taken = False, set(), set()    # is the city there; packages that lie around, and that were just picked up
+        self.money = self.progress = self.shown = 0
+        self.texts = []
         self.threads = {}
         for o in script.main:
             if o.name == "START_NEW_SCRIPT":
@@ -45,8 +51,16 @@ class Machine:
                 if name in markers:
                     self.threads[markers[name]] = (part, i)
 
+    @staticmethod
+    def number(arg, local):
+        """Which variable this is."""
+        from worlds.gtalcs_ps2.patching import scm
+        return arg.value[0] + local.get(arg.value[1], 0) if arg.kind == scm.GLOBALS else arg.value
+
     def value(self, arg, local):
         from worlds.gtalcs_ps2.patching import scm
+        if arg.kind == scm.GLOBALS:
+            return self.vars.get(self.number(arg, local), 0)
         if arg.kind == scm.GLOBAL:
             return self.vars.get(arg.value, 0)
         return local.get(arg.value, 0) if arg.kind == scm.LOCAL else arg.value
@@ -58,8 +72,14 @@ class Machine:
             answer = {"IS_INT_VAR_EQUAL_TO_NUMBER": a == b, "IS_INT_LVAR_EQUAL_TO_NUMBER": a == b,
                       "IS_INT_VAR_GREATER_OR_EQUAL_TO_NUMBER": a >= b,
                       "IS_INT_VAR_GREATER_THAN_NUMBER": a > b, "IS_INT_LVAR_GREATER_THAN_NUMBER": a > b,
+                      "IS_INT_LVAR_GREATER_OR_EQUAL_TO_NUMBER": a >= b,
                       "IS_INT_LVAR_GREATER_THAN_INT_VAR": a > b}[name]
-        elif name in YES:
+        elif name == "IS_NUMBER_GREATER_THAN_INT_VAR":
+            answer = self.value(o.args[0], local) > self.value(o.args[1], local)
+        elif name == "HAS_PICKUP_BEEN_COLLECTED":
+            answer = self.number(o.args[0], local) in self.taken
+            self.taken.discard(self.number(o.args[0], local))
+        elif name in YES or name == "IS_COLLISION_IN_MEMORY" and self.loaded:
             answer = True
         elif name in AT_MARKER:
             answer = at_marker
@@ -82,7 +102,23 @@ class Machine:
                     if rounds < 0:
                         return part, i
             elif name == "SET_VAR_INT":
-                self.vars[o.args[0].value] = o.args[1].value
+                self.vars[self.number(o.args[0], local)] = o.args[1].value
+            elif name == "SET_VAR_INT_TO_VAR_INT":
+                self.vars[o.args[0].value] = self.value(o.args[1], local)
+            elif name == "ADD_VAL_TO_INT_LVAR":
+                local[o.args[0].value] = local.get(o.args[0].value, 0) + o.args[1].value
+            elif name == "ADD_INT_LVAR_TO_INT_LVAR":
+                local[o.args[0].value] = local.get(o.args[0].value, 0) + local.get(o.args[1].value, 0)
+            elif name == "ADD_SCORE":
+                self.money += self.value(o.args[1], local)
+            elif name == "PLAYER_MADE_PROGRESS":
+                self.progress += o.args[0].value
+            elif name == "C05F0":
+                self.shown = self.value(o.args[0], local)
+            elif name.startswith("PRINT_"):
+                self.texts.append(o.args[0].value)
+            elif name.startswith("CREATE_PICKUP"):
+                self.lies.add(self.number(o.args[-1], local))
             elif name == "ADD_VAL_TO_INT_VAR":
                 self.vars[o.args[0].value] = self.vars.get(o.args[0].value, 0) + o.args[1].value
             elif name == "SET_VAR_INT_TO_LVAR_INT":
@@ -156,6 +192,88 @@ class Machine:
         return out
 
 
+def packages(patched, state, are_items, paid, weapons, rng):
+    """Hidden packages in the finished script: what lies at their places is picked up, received ones come, and the game is saved
+    and loaded in between. are_items: only the received ones count. paid: categories whose money is an item. weapons: the
+    rewards in the safe houses are items too."""
+    from worlds.gtalcs_ps2 import catalogue
+    counter, mine, handles, flags, rewards = 561, state.index["packages"], range(562, 662), range(11, 111), range(111, 121)
+    every, each = (0 if c in paid else money for c, money in ((catalogue.PACKAGE_REWARD, 50000), (catalogue.PACKAGE, 250)))
+    game = Machine(patched, {})
+    game.loaded = True
+    visited, received, where = set(), 0, None
+
+    def start():        # a new game, or one that was loaded: only the saved variables are left, and the script begins again
+        nonlocal where
+        game.vars, game.lies, game.taken = {k: v for k, v in game.vars.items() if k in patched.saved}, set(), set()
+        assert game.run(patched.missions[1], 0, {}) is None
+        i, = [i for i, o in enumerate(patched.main) if o.name == "SCRIPT_NAME" and o.args[0].value == "H_PACKS"]
+        where = patched.main, i, {}
+        wait(1)
+        assert game.lies == {h for i, h in enumerate(handles) if i not in visited}, "the wrong packages lie in the city"
+        compare()
+
+    def wait(rounds):
+        nonlocal where
+        for _ in range(rounds):
+            if where:
+                then = game.run(where[0], where[1], where[2], rounds=0)
+                where = then and (*then, where[2])
+
+    def compare():
+        have = received if are_items else len(visited)
+        done = [f for f in rewards if game.vars.get(f)]
+        if are_items or game.vars.get(rewards[-1]) != 1:    # with all of them the original does not count after loading
+            assert game.vars.get(counter, 0) == have, (game.vars.get(counter), have)
+        assert game.shown == have, f"the statistics say {game.shown} of {have}"
+        assert done == list(rewards[:have // 10]) and game.progress == have // 10, (done, have, game.progress)
+        assert {i for i, f in enumerate(flags) if game.vars.get(f)} == visited
+        assert game.money == each * len(visited) + every * (have == 100), (game.money, have, len(visited))
+
+    def visit(i):
+        game.taken.add(handles[i])
+        game.lies.discard(handles[i])
+        visited.add(i)
+        wait(1)
+        if where and are_items:
+            assert game.vars.get(counter, 0) == received, "a place counts"
+
+    def receive(count):     # what collect() in addon.c does
+        nonlocal received
+        received += count
+        game.vars[mine] = game.vars[counter] = game.shown = received
+    places = rng.sample(range(100), 100)
+    start()
+    early, late = rng.randrange(1, 99), rng.randrange(1, 90)
+    for i in places[:early]:
+        visit(i)
+    wait(1)
+    compare()
+    if are_items:
+        assert game.texts == [], game.texts
+        for _ in range(late):
+            receive(1)
+            wait(1)
+            compare()
+        start()
+        receive(100 - late)         # a lot in one go
+        wait(12)
+        compare()
+        start()                     # all of them are there, and there are places left
+        assert game.lies, "nothing is left to find"
+    else:
+        assert game.texts.count("CO_ONE") == early
+        start()
+    for i in places[early:]:
+        visit(i)
+    wait(2)
+    compare()
+    start()
+    said = Counter(game.texts)
+    assert (said["CO_ONE"], said["CO_ALL"]) == ((0, 0) if are_items else (99, 1)), said
+    assert said["PAGEB10"] == (not are_items or every > 0) and sum(said[f"PAGEB{n}"] for n in range(1, 10)) == 9 * (not weapons), said
+
+
 def _commands(script) -> set:
     """Some commands were taken out of the program or never finished. Only those the original script uses are sure to work."""
     return {o.name.removeprefix("NOT ") for part in [script.main] + script.missions for o in part}
@@ -176,6 +294,7 @@ def play(seed, fixed, original):
     game = Machine(patched, {"AP" + c.key[:3].upper() + c.key[-1].upper(): c.key for c in story.CONTACTS})
     assert len(game.threads) == len(story.CONTACTS), "a marker's script is not started"
     checks, _ = build.check_tables(state)
+    packages(patched, state, bool(world.collectibles), world.paid_categories, bool(world.options.randomize_safe_house_rewards), random.Random(seed))
     slot = world.fill_slot_data()
     logic, items, seen = CollectionState(mw), [], set()
 

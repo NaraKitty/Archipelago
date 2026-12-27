@@ -73,11 +73,11 @@ class State:
     """Where our variables are. The add-on and the client use the same numbers."""
 
     def __init__(self, script: scm.Script) -> None:
-        self.base = script.add_variables(len(STATE_FIELDS) + GRANTS + CHECK_WORDS, saved=True)
+        self.base = script.add_variables(len(STATE_FIELDS) + GRANTS + CHECK_WORDS + 1, saved=True)
         self.index: Dict[str, int] = {name: self.base + i for i, name in enumerate(STATE_FIELDS)}
         self.grants = self.base + len(STATE_FIELDS)
         self.checks = self.grants + GRANTS
-        self.end = self.checks + CHECK_WORDS
+        self.index["packages"] = self.checks + CHECK_WORDS      # how many hidden packages have come; the add-on counts them
 
     def __getitem__(self, name: str) -> scm.Arg:
         return scm.variable(self.index[name])

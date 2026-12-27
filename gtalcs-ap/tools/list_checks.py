@@ -24,8 +24,8 @@ def _load():
 ABOUT = {
     "STORY": "Pass the mission that starts at this marker, whichever it is. The numbers count the markers of one contact.",
     "SIDE_MISSION": "Win the race, or finish the event. They start where the original starts them.",
-    "PACKAGE": "Pick up what lies at this place. With Random Hidden Package Places that can be another kind of pickup.",
-    "PACKAGE_REWARD": "Find this many hidden packages.",
+    "PACKAGE": "Pick up what lies at this place. It sends what this place holds; your own hidden packages are items.",
+    "PACKAGE_REWARD": "Have this many hidden packages. With Randomize Hidden Packages, the ones you receive count.",
     "RAMPAGE": "Finish the rampage.",
     "STUNT": "Land the jump.",
     "IMPORT": "Bring the vehicle to the garage of Love Media on Staunton Island. All sixteen are wanted from the start.",
@@ -46,6 +46,7 @@ KINDS = {
     "Vehicles": "Puts the vehicle beside you",
     "Traps": "Work at once, for a while",
     "Upgrades": "What a side job gives for good in the original",
+    "Collectibles": "One more of them. Only the ones you receive count, see Randomize Hidden Packages",
 }
 
 

@@ -43,6 +43,8 @@ __attribute__((section(".config"), used)) const volatile struct seed_config conf
 
 #define SCRIPT (*(volatile s32 *volatile *)0x003CF0F4) /* the script; its first part is the global variables */
 #define ON_MISSION 560
+#define PACKAGES 561    /* how many hidden packages the player has. Not saved: the script sets it whenever it starts */
+#define PACKAGES_SHOWN (*(volatile s32 *)0x00408F04) /* the same number in the statistics */
 #define FILM (*(volatile s32 *)0x003D9218)     /* a cutscene is running */
 #define FADE (*(volatile u32 *)0x0043D7A4)     /* 0.0 = the picture is clear */
 #define WIDE (*(volatile u8 *)0x003D8B8A)      /* the widescreen setting of the menu */
@@ -171,7 +173,9 @@ static void put_note(void) {
         }
         n = first;
     }
-    for (i = n && box->text[0] == '~' ? 3 : 0; n < BIG_LENGTH && box->text[i]; i++) {
+    if (n && box->text[0] == '~' && box->text[1] != 'w')
+        to[n++] = ' ';
+    for (i = n && box->text[0] == '~' && box->text[1] == 'w' ? 3 : 0; n < BIG_LENGTH && box->text[i]; i++) {
         to[n++] = (u8)box->text[i];
         PAD_LOOP;
     }
@@ -426,6 +430,17 @@ static void hand_out(void) {
     }
 }
 
+/* A hidden package has come. The original's script counts what was picked up; with these items the patch leaves that out, and this is
+ * the only place where the number goes up. The script does what hangs on it: weapons, money, progress. */
+static void collect(s32 most) {
+    volatile s32 *have = &SCRIPT[config.check_variables + CHECK_WORDS];     /* this one is saved */
+    if (!(config.options & OPTION_COLLECT) || *have >= most)
+        return;
+    ++*have;
+    SCRIPT[PACKAGES] = *have;
+    PACKAGES_SHOWN = *have;
+}
+
 static void take_item(void) {
     u32 kind = box->item_kind, value = box->item_value, waits = 0;
     if (box->item_put != (u32)own->items + 1 || own->order)
@@ -438,6 +453,8 @@ static void take_item(void) {
         own->riot = TIMER + (s32)value * 1000;
     else if (kind == ITEM_HEALTH || kind == ITEM_ARMOUR || (kind == ITEM_WEAPON && value < GUNS))
         waits = !hold(kind, value, box->item_extra);
+    else if (kind == ITEM_COLLECT)
+        collect((s32)box->item_extra);
     else if (kind)
         order(kind, value, box->item_extra);
     say(box->item_text);

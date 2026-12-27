@@ -145,7 +145,7 @@ Win the race, or finish the event. They start where the original starts them.
 
 ### Hidden Packages
 
-Pick up what lies at this place. With Random Hidden Package Places that can be another kind of pickup.
+Pick up what lies at this place. It sends what this place holds; your own hidden packages are items.
 
 | Check | Island | Place (x, y) | Paid in the original |
 |---|---|---|---|
@@ -252,7 +252,7 @@ Pick up what lies at this place. With Random Hidden Package Places that can be a
 
 ### Hidden Package Milestones
 
-Find this many hidden packages.
+Have this many hidden packages. With Randomize Hidden Packages, the ones you receive count.
 
 | Check | Island | Paid in the original |
 |---|---|---|
@@ -633,3 +633,4 @@ Take it out of the wardrobe and put it on, once.
 | Vehicles | Puts the vehicle beside you | Vehicle: Banshee, Vehicle: Cheetah, Vehicle: Infernus, Vehicle: Stinger, Vehicle: Hellenbach GT, Vehicle: Phobos VT, Vehicle: V8 Ghost, Vehicle: Thunder-Rodd, Vehicle: PCJ-600, Vehicle: Sanchez, Vehicle: Patriot, Vehicle: Hearse, Vehicle: Rhino |
 | Traps | Work at once, for a while | Wanted Level Trap, Slow Motion Trap, Fast Forward Trap, Earthquake Trap, Burning Car Trap, Fog Trap, Hurricane Trap, Riot Trap, Boomshine Trap |
 | Upgrades | What a side job gives for good in the original | Upgrade: Never Get Tired, Upgrade: Fireproof, Upgrade: More Armour, Upgrade: More Health 1, Upgrade: More Health 2, Upgrade: Keep Money When Busted |
+| Collectibles | One more of them. Only the ones you receive count, see Randomize Hidden Packages | Hidden Package |

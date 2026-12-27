@@ -366,20 +366,6 @@ def street_pickups(script: scm.Script, rng: Random) -> None:
         o.code, o.args = made.code, made.args
 
 
-def packages_anywhere(script: scm.Script, rng: Random) -> None:
-    """Hidden packages and the pickups on the streets share all their places."""
-    packages = [o for o in script.missions[1] if o.name == "CREATE_PICKUP"]
-    if len(packages) != len(catalogue.PACKAGES):
-        raise ValueError(f"found {len(packages)} hidden packages")
-    street = _street(script)
-    places = [list(o.args[-4:-1]) for o in packages] + [list(o.args[-4:-1]) for o in street]
-    rng.shuffle(places)
-    for o, where in zip(packages, places):
-        o.args[-4:-1] = where
-    for o, where in zip(street, places[len(packages):]):
-        o.args[-4:-1] = where
-
-
 # ---------------------------------------------------------------- voices and texts
 SPOKEN_LINES = 639
 NO_TEXT = tuple(f"DONS7A{x}" for x in "ABCDEFG")       # the original asks for their subtitles, but there are none

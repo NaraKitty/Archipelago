@@ -153,7 +153,8 @@ class GtaLcsContext(CommonContext):
         self.sent: List[Tuple[int, str, str, int]] = []  # where, item, receiver ("" = the player), kind; not shown yet
         self.own_finds: Set[int] = set()  # locations whose own item is shown this way, so not once more with the item
         self.last_style = mailbox.TEXT_HELP
-        self.words: List[str] = []  # other messages for the game
+        self.words: List[Tuple[int, str]] = []  # other messages for the game, and where it shows them
+        self.counted = -1  # the last collectible that has its message
         self.next_text = 0.0
 
         # the game
@@ -213,6 +214,8 @@ class GtaLcsContext(CommonContext):
         if item.player != self.slot or len(self.sent) >= TEXTS_KEPT:
             return
         name, own = self.item_names.lookup_in_slot(item.item, receiver), self.slot_concerns_self(receiver)
+        if own and name in names.COLLECTIBLE:
+            return  # comes with the number of them, see count_text
         if not own:
             self.sent.append((item.location, name, self.player_name(receiver), item.flags))
         elif rules.text_style(item.location) != mailbox.TEXT_HELP:
@@ -224,6 +227,7 @@ class GtaLcsContext(CommonContext):
         if slot_data.get("seed_key") != self.slot_data.get("seed_key"):
             self.received, self.sent, self.words, self.kill_due = None, [], [], False
             self.own_finds.clear()
+            self.counted = -1
             self.batch, self.batch_end, self.window = [], 0, None
             self.handed = self.handed_file.get(slot_data.get("seed_key", ""))
         self.slot_data, self.me, self.online = slot_data, self.slot, True
@@ -237,7 +241,7 @@ class GtaLcsContext(CommonContext):
         super().on_deathlink(data)
         if self.playing:  # a death that arrives while nobody plays is dropped
             self.kill_due = True
-            self.words.append(rules.death(data.get("cause", ""), data.get("source", "")))
+            self.words.append((mailbox.TEXT_HELP, rules.death(data.get("cause", ""), data.get("source", ""))))
 
     async def report(self) -> None:
         """Send what the save has done and the server does not know yet, also after a time offline."""
@@ -452,7 +456,19 @@ class GtaLcsContext(CommonContext):
             return True  # the list changed while this went out
         await self.pine.write32(mailbox.address_of("item_put"), position + 1)
         self.window = position + 1
+        self.count_text(items, position)
         return True
+
+    def count_text(self, items: List[NetworkItem], position: int) -> None:
+        """A collectible is shown like the game shows them, "Hidden Package 3 of 100"."""
+        item = items[position]
+        if (names.ITEM_NAMES.get(item.item) not in names.COLLECTIBLE or position < max(self.handed, self.batch_end)
+                or item.location == STARTING_ITEM or position == self.counted or len(self.words) >= TEXTS_KEPT):
+            return
+        self.counted, own = position, item.player == self.me
+        style = rules.text_style(item.location) if own else mailbox.TEXT_HELP
+        self.words.append((rules.COUNTER if style == mailbox.TEXT_HELP else style, rules.collected(
+            [i.item for i in items], position, "" if own else self.player_name(item.player), item.flags)))
 
     def item_text(self, items: List[NetworkItem], position: int) -> str:
         """What the game shows with this item. A lot of them that come together share the message of the last one."""
@@ -464,11 +480,13 @@ class GtaLcsContext(CommonContext):
             if not shown or item.player == self.me and item.location in self.own_finds:
                 return ""
             name = self.item_names.lookup_in_game(item.item, self.game)
+            if name in names.COLLECTIBLE:
+                return ""  # count_text
             return rules.received(name, "" if item.player == self.me else self.player_name(item.player), item.flags)
         if shown and position not in self.batch:
             self.batch.append(position)
-        if position + 1 < self.batch_end or not self.batch:
-            return ""
+        if position + 1 < self.batch_end or not self.batch or position < self.handed:
+            return ""  # not the last one yet, or an older save gets it again
         important = [(self.item_names.lookup_in_game(items[i].item, self.game), items[i].flags) for i in self.batch
                      if items[i].flags & rules.IMPORTANT]
         return rules.received_many(len(self.batch), important)
@@ -478,11 +496,13 @@ class GtaLcsContext(CommonContext):
         if not box.in_game or box.text_put != box.text_got:
             return
         many = len(self.sent) > BACKLOG
-        style = mailbox.TEXT_HELP if self.words or many or not self.sent else rules.text_style(self.sent[0][0])
+        style = mailbox.TEXT_HELP if many or not self.sent else rules.text_style(self.sent[0][0])
+        if self.words:
+            style = self.words[0][0]
         if time.monotonic() < self.next_text and style == self.last_style:
             return  # a text at another place does not have to wait
         if self.words:
-            text = self.words.pop(0)
+            _, text = self.words.pop(0)
         elif many:
             others = sum(1 for _, _, receiver, _ in self.sent if receiver)
             text, self.sent = rules.sent_many(others, len(self.sent) - others), []

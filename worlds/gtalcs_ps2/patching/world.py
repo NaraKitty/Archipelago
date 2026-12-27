@@ -534,6 +534,53 @@ def rewards_as_items(script: scm.Script, categories: Sequence[str]) -> None:
         take("USJ", [scm.variable(209), scm.number(10000)], 2)
 
 
+PACKAGES = 561          # how many hidden packages the player has: the original's own counter
+PACKAGE_FLAGS = range(11, 111)          # which ones were picked up. These are saved, the counter is not
+ALL_PACKAGES = 120      # the reward for all of them was given
+
+
+def packages_as_items(script: scm.Script, state: State, paid: bool) -> None:
+    """Hidden packages are items: the add-on counts those that come, and nothing else moves the original's counter. What lies
+    at their places is noted as picked up, so that it does not come back, and pays what the original pays for one.
+    paid: the money for all of them together is an item."""
+    places, main, counter = script.missions[1], script.main, scm.variable(PACKAGES)
+
+    def expect(found: Sequence[scm.Op], *names: str) -> Sequence[scm.Op]:
+        if [o.name for o in found] != list(names):
+            raise ValueError(f"the hidden packages are counted in another way than expected: {found}")
+        return found
+    # Whenever the script starts it counts what was picked up, and leaves out all places once every reward was given. The number of
+    # received ones takes the place of that, and each place that was not visited yet keeps its pickup.
+    over = expect(places[1:5], "IS_INT_VAR_EQUAL_TO_NUMBER", "GOTO_IF_FALSE", "C05F0", "GOTO")
+    adds = [o for o in places if o.name == "ADD_VAL_TO_INT_VAR" and o.args[0].value == PACKAGES]
+    shown = expect(places[-2:], "C05F0", "TERMINATE_THIS_SCRIPT")[0]        # C05F0: the number in the statistics
+    if over[0].args[0].value != ALL_PACKAGES or len(adds) != len(PACKAGE_FLAGS) or shown.args[0] != counter:
+        raise ValueError("the hidden packages are not what they should be")
+    drop(places, [*over, *adds])
+    put_before(places, shown, [scm.op("SET_VAR_INT_TO_VAR_INT", counter, state["packages"])])
+
+    # The script that watches them. What is picked up no longer counts and shows nothing, and the rewards for ten, twenty and so
+    # on are looked at in every round: one at a time, as in the original.
+    part = _thread(script, "H_PACKS")
+    finished = expect(part[2:6], "IS_INT_VAR_GREATER_THAN_NUMBER", "GOTO_IF_FALSE", "WAIT", "TERMINATE_THIS_SCRIPT")
+    top, playing = part[6], expect(part[7:9], "IS_PLAYER_PLAYING", "GOTO_IF_FALSE")[1]
+    add, = [i for i, o in enumerate(part) if o.name == "ADD_VAL_TO_INT_VAR" and o.args[0].value == PACKAGES]
+    again, *counted = expect(part[add - 1:add + 7], "GOTO", "ADD_VAL_TO_INT_VAR", "C05F0", "IS_NUMBER_GREATER_THAN_INT_VAR",
+                             "GOTO_IF_FALSE", "PRINT_WITH_2_NUMBERS_BIG", "GOTO", "PRINT_BIG")
+    first = next(o for o in part[add + 7:] if o.name != "ADD_SCORE")
+    ends = expect(part[-3:], "WAIT", "TERMINATE_THIS_SCRIPT", "GOTO")
+    loop, = top.labels
+    if finished[0].args[0] != counter or top.name != "WAIT" or not again.labels or not leads_to(playing, again.labels[0].name) \
+            or not leads_to(again, loop.name) or not leads_to(ends[2], loop.name) \
+            or first.name != "IS_INT_VAR_EQUAL_TO_NUMBER" or first.args[0].value != ALL_PACKAGES - 9:
+        raise ValueError("the hidden packages are watched in another way than expected")
+    rewards = script.new_label("rewards")
+    first.labels.append(rewards)
+    playing.args[0], again.args[0] = scm.op("GOTO", loop).args[0], scm.op("GOTO", rewards).args[0]
+    cash = [o for o in part if paid and o.name == "PRINT_HELP" and o.args[0].value == "PAGEB10"]    # it promises the money
+    drop(main, [*finished, *counted, *ends[:2], *cash])
+
+
 def dress_player(script: scm.Script, mission: list, change: scm.Label) -> None:
     """The player gets the look of this mission before anything else. The screen is dark at this point. change: the original's
     routine that puts clothes on; loading them is what brings the new look, see change_look in runtime/addon.c."""

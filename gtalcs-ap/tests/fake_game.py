@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 from mock_pine_server import RAM_SIZE, SHUTDOWN, MockPineServer
 
 CONFIG, BOX = 0x673200, 0x67EF00
-MAGIC, VERSION, VARIABLES = 0x31534C47, 1, 8569
+MAGIC, VERSION, VARIABLES = 0x31534C47, 1, 4371
 MENU, BUSY, FREE, MISSION = range(4)
 FIELDS = dict(magic=0x00, version=0x04, frames=0x08, state=0x0C, save_seed=0x28, items=0x2C, refreshed=0x30, goal=0x34,
               item_put=0x38, item_kind=0x3C, item_value=0x40, item_extra=0x44, text_put=0x48, text_got=0x4C, deaths=0x50,

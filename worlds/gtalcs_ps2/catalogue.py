@@ -386,6 +386,8 @@ class Check(NamedTuple):
     own: str = ""               # like `variable`, but one of the patch's own counters (missions.State)
     after: int = 0              # the slot that has to be passed first
     story: int = 0              # the same, but only if side content opens with the story
+    collects: str = ""          # it takes `amount` of this collectible
+    amount: int = 0
 
 
 CONTACT_NAMES = {"salvatore2": "Salvatore Leone", "salvatore3": "Salvatore Leone", "donald2": "Donald Love"}
@@ -423,6 +425,16 @@ def good(code: int) -> str:
     return f"sold_{code}"
 
 
+class Collectible(NamedTuple):
+    """What is counted, "3 of 100". Each one is an item, and only the received ones count: its place just sends a check."""
+    item: str
+    category: str       # the checks at the places
+    count: int
+
+
+COLLECTIBLES: Tuple[Collectible, ...] = (Collectible("Hidden Package", PACKAGE, len(PACKAGES)),)
+
+
 def _make() -> List[Check]:
     checks: List[Check] = []
     add = checks.append
@@ -451,7 +463,8 @@ def _make() -> List[Check]:
     for i, (x, y, z, area) in enumerate(PACKAGES, 1):
         add(Check(400 + i, f"Hidden Package {i} ({area})", PACKAGE, story.island_at(x, y), i, places=((x, y, z),), reward=250))
     for i in range(1, 11):
-        add(Check(500 + i, f"{10 * i} Hidden Packages", PACKAGE_REWARD, 0, 10 * i, 561, 10 * i, reward=50000 * (i == 10)))
+        add(Check(500 + i, f"{10 * i} Hidden Packages", PACKAGE_REWARD, 0, 10 * i, 561, 10 * i, reward=50000 * (i == 10),
+                  collects="Hidden Package", amount=10 * i))
     for i, (x, y, z, area) in enumerate(RAMPAGES, 1):
         add(Check(520 + i, f"Rampage {i} ({area})", RAMPAGE, story.island_at(x, y), i, 162 + i, reward=50 * i))
     add(Check(541, "All Rampages", RAMPAGE, 0, 21, 212))

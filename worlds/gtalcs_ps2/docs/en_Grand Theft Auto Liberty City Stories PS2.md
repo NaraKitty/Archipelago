@@ -19,7 +19,8 @@ The whole map is open from the start: Portland, Staunton Island and Shoreside Va
 them. A mission can start on one island and send you to another one.
 
 What the original pays you for missions, hidden packages, rampages and so on are items now, spread over the multiworld.
-So are the weapons that hidden packages and rampages bring to your safe houses.
+So are the hidden packages themselves, and the weapons that packages and rampages bring to your safe houses. What you pick up in
+the city is sent to somebody, and your packages, your weapons and your money come from you or from anybody else.
 
 ## What is the goal?
 
@@ -41,8 +42,8 @@ is a setting:
 |---|---|---|
 | Story missions (always on) | 70 | Pass the mission at a marker |
 | Race And Side Mission Checks | 34 | The six street races, the ten Bumps & Grinds courses, the RC missions, Slash TV, Scrapyard Challenge, 9mm Mayhem, Avenging Angels, AWOL Angel, Scooter Shooter, GO GO Faggio, Wong Side of the Tracks and Karmageddon's rampage |
-| Hidden Package Checks | 100 | Pick up a hidden package |
-| Hidden Package Milestone Checks | 10 | Find 10, 20 and so on up to 100 packages |
+| Randomize Hidden Packages | 100 | Pick up what lies where the original hides a package |
+| Hidden Package Milestone Checks | 10 | Have 10, 20 and so on up to 100 packages |
 | Rampage Checks | 21 | Finish a rampage, and all of them |
 | Unique Stunt Checks | 27 | Land a unique jump, and all of them |
 | Love Media Car List Checks | 16 | Bring each vehicle that Love Media wants |
@@ -71,8 +72,20 @@ pickup looks as it always did.
 A pickup with the logo can always be taken: walk into it and its check is sent, even with full health or armor, with no police after
 you, or with the same kind of weapon in your hands. If the game would not have given you the thing itself just then, it stays there.
 
-A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie where hidden package 7 used to be, and it
-sends "Hidden Package 7".
+A check belongs to a **place**. If the pickups are shuffled, a shotgun may lie where the original has a police bribe, and it
+sends that place's check.
+
+### How do hidden packages work?
+
+With **Randomize Hidden Packages**, 100 of the items in the multiworld are your hidden packages. You can find them yourself, and so can
+everybody else: they may lie at any check of any game. The 100 places in Liberty City are 100 checks, and each one sends whatever
+it holds.
+
+Only the packages you **receive** count. When one arrives, the game shows it in its own way, "Hidden Package 3 of 100", and
+the statistics, Hidden Package Milestone Checks and, without Randomize Safe House Rewards, the weapons in your safe houses go by that
+number. Picking something up at one of the places does not change it, unless your own package was there.
+
+Off: hidden packages are as in the original. They count when you pick them up, and they are no checks.
 
 ## Which items can I receive?
 
@@ -80,6 +93,7 @@ sends "Hidden Package 7".
 |---|---|
 | Progressive Mission | Opens the next locked story marker |
 | Progressive Vincenzo Cilli, Progressive JD O'Toole and so on | Opens the next locked marker of that contact |
+| Hidden Package | One more of your 100 hidden packages |
 | Safe House M4, Safe House M60 ... | Makes this weapon appear in your safe houses |
 | Outfit: Overalls, Outfit: The King ... | You wear these clothes at once. Only for the looks |
 | $50 up to $500,000 | Money, the same amounts the original pays |
@@ -188,12 +202,11 @@ one of your own of that type in the same space and get in. Yours is not swapped.
 
 | Setting | What it does |
 |---|---|
-| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds grenades, rockets and fire, which is hard |
+| Mission Weapons, Gang Weapons, Police Weapons | "guns" gives everybody a random gun. "anything" adds melee weapons, grenades, Molotovs, flamethrowers and rocket launchers, which is hard |
 | Random Rampage Weapons | Another weapon that can do the job |
 | Random Weapon Drops | Peds who die drop a random weapon |
 | Random Shop Weapons | Ammu-Nation hands over a random weapon each time you buy one. Off: the one you chose |
 | Random Street Pickups | What lies in the city trades places |
-| Random Hidden Package Places | Hidden packages trade places with those pickups |
 
 ### Colours and weather
 

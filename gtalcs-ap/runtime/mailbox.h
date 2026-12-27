@@ -85,6 +85,8 @@ struct mailbox {
 /* not an item: the script writes down what has to be in a saved game, before the add-on writes file 8 */
 #define ITEM_DRESS 19   /* value: number of the outfit; put on as soon as the player stands somewhere */
 #define ITEM_UPGRADE 24 /* value: number in catalogue.UPGRADES; what a side job of the original gives for good */
+/* the add-on itself */
+#define ITEM_COLLECT 25 /* value: number in catalogue.COLLECTIBLES, extra: how many there are. The game counts one more */
 #define ORDER_SAVE 18
 
 /* How a location is found out: script variable `variable` is at least `least`. variable 0 = found by its place. */
@@ -120,7 +122,7 @@ struct seed_config {
     u32 place_table;     /* 38 address of struct place */
     u32 place_count;     /* 3c */
     u32 voice_table;     /* 40 address of 128 bytes: the ped model whose voice each ped model uses; 0 = normal */
-    u32 check_variables; /* 44 script variables that keep the bits of the pickups */
+    u32 check_variables; /* 44 script variables that keep the bits of the pickups. Behind them: how many hidden packages have come */
     u8 hud, markers, glow, vehicles; /* 48 COLOUR_... */
     u8 rainbow_speed;    /* 4c steps of the hue in each frame, 1536 are a full circle */
     u8 npc_weapons;      /* 4d 0 normal, 1 any gun, 2 anything */
@@ -155,4 +157,5 @@ struct look {
 
 #define OPTION_AUTOSAVE 4         /* file 8 is written after every passed mission */
 #define OPTION_FIRST_BUY 8        /* the first purchase in a gun shop only sends the location */
+#define OPTION_COLLECT 256        /* << number in catalogue.COLLECTIBLES: these are items, and what lies around does not count */
 #endif
