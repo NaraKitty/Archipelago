@@ -364,6 +364,8 @@ class Check(NamedTuple):
     needs_item: str = ""        # an item without which it cannot be there
     reward: int = 0             # what the original pays for it
     after: int = 0              # the slot that has to be passed first
+    collects: str = ""          # it takes `amount` of this collectible
+    amount: int = 0
 
 
 def contact_name(key: str) -> str:
@@ -376,6 +378,16 @@ def story_check(number: int) -> str:
     row = [s.number for s in story.contact_slots(slot.contact)]
     place = f" {row.index(number) + 1}" if len(row) > 1 else ""
     return f"{contact_name(slot.contact)}{place}: {slot.name}"
+
+
+class Collectible(NamedTuple):
+    """What is counted, "3 of 100". Each one is an item, and only the received ones count: its place just sends a check."""
+    item: str
+    category: str       # the checks at the places
+    count: int
+
+
+COLLECTIBLES: Tuple[Collectible, ...] = (Collectible("Hidden Package", PACKAGE, len(PACKAGES)),)
 
 
 def _make() -> List[Check]:
@@ -393,7 +405,8 @@ def _make() -> List[Check]:
     for i, (x, y, z, area) in enumerate(PACKAGES, 1):
         add(Check(300 + i, f"Hidden Package {i} ({area})", PACKAGE, story.island_at(x, y), i, places=((x, y, z),), reward=1000))
     for i, flag in enumerate((1045, 1046, 1049, 1048, 1047, 1050, 1051, 1052, 1053, 1054), 1):
-        add(Check(400 + i, f"{10 * i} Hidden Packages", PACKAGE_REWARD, 0, 10 * i, flag))
+        add(Check(400 + i, f"{10 * i} Hidden Packages", PACKAGE_REWARD, 0, 10 * i, flag, reward=1000000 * (i == 10),
+                  collects="Hidden Package", amount=10 * i))
     for i, (x, y, z, area) in enumerate(RAMPAGES, 1):
         add(Check(500 + i, f"Rampage {i} ({area})", RAMPAGE, story.island_at(x, y), i, 861 + i, reward=5000))
     add(Check(521, "All Rampages", RAMPAGE, 0, 21, 840, 20, reward=1000000))

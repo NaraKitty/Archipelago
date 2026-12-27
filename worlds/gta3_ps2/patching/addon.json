@@ -50,10 +50,10 @@
   "draw_logos": 7022064,
   "after_fade": 7029728,
   "pickup_update": 7030392,
-  "save_check": 7030808,
-  "frame": 7031016,
-  "skip_pad": 7039904,
-  "look_at_bone": 7039984,
-  "pad_read": 7040072
+  "save_check": 7031008,
+  "frame": 7031216,
+  "skip_pad": 7040144,
+  "look_at_bone": 7040224,
+  "pad_read": 7040312
  }
 }

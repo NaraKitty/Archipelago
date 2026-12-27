@@ -406,6 +406,7 @@ class Files(unittest.TestCase):
                       {"paid_categories": ["x"]}, {"rainbow_speed": 0}):
             with self.assertRaises(ValueError, msg=wrong):
                 build.Settings.from_json(json.dumps({**good, **wrong}))
+        self.assertEqual(build.Settings.from_json(json.dumps({**good, "packages_anywhere": True})), choices())    # of version 0.3.0
         with zipfile.ZipFile(self.patch.path, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("archipelago.json", json.dumps(self.patch.get_manifest()))
             z.writestr("choices-1.json", " " * (patchfile.MAX_SIZE + 1))
@@ -578,7 +579,7 @@ class Files(unittest.TestCase):
             code = read_file(image, program.PROGRAM)
             self.assertEqual((made.path, made.crc), (os.path.abspath(image), launch.game_crc(code)))
             self.assertEqual(mailbox.unpack_config(code[code.index(mailbox.CONFIG_MAGIC):][:mailbox.CONFIG.size]),
-                             (mailbox.CONFIG_MAGIC, mailbox.CONFIG_FORMAT, 77, KEY, FIRST))
+                             (mailbox.CONFIG_MAGIC, mailbox.CONFIG_FORMAT, patchfile.seed_mark(KEY + " 1"), KEY, FIRST))
             start = time.perf_counter()
             self.assertEqual(launch.make_image(self.patch, options, BIG_TEMP, "1", said.append), made)
             self.assertLess(time.perf_counter() - start, 1)
@@ -746,6 +747,12 @@ class Context(unittest.IsolatedAsyncioTestCase):
             await self.ctx.look()
             texts.append(self.item_text(server))
         self.assertEqual(texts, [""] * 7 + ["~w~You received 7 items: ~]~Progressive Mission x2"])
+        self.put(server, self.key, items=8)
+        await self.ctx.look()
+        for done in range(3, 8):  # an older save gets them again, without a word
+            self.put(server, self.key, items=done)
+            await self.ctx.look()
+            self.assertEqual(self.item_text(server), "", done)
         self.enter(*[("$500", 9, 2, 0)] * 9)
         self.put(server, self.key, items=8)
         await self.ctx.look()
@@ -756,7 +763,7 @@ class Context(unittest.IsolatedAsyncioTestCase):
         server = self.game()
         self.enter()
         self.ctx.sent = [(5, "Uzi", "EVE", 0b010)] * 2
-        self.ctx.words = ["first"]
+        self.ctx.words = [(mailbox.TEXT_HELP, "first")]
         seen = []
         for put in range(4):
             self.put(server, self.key, text_put=put, text_got=put)
@@ -802,6 +809,49 @@ class Context(unittest.IsolatedAsyncioTestCase):
             self.put(server, self.key, items=done)
             await self.ctx.look()
             self.assertEqual(self.item_text(server), expected)
+
+    async def test_collectibles_are_counted(self):
+        """The game's own words for a collectible, with the number of received ones, whoever found it and wherever."""
+        self.key = "collectibles"
+        server = self.game()
+        place = {c.category: names.BASE + c.code for c in catalogue.CHECKS}
+        story, street = place[catalogue.STORY], place[catalogue.STREET_ITEM]
+        for collectible in catalogue.COLLECTIBLES:
+            thing, code = collectible.item, IDS[collectible.item]
+            self.enter((thing, street, 2, 1), ("$500", street, 2, 0), (thing, story, 1, 1), (thing, street, 1, 0))
+            self.ctx.counted, self.ctx.window, self.ctx.words, self.ctx.handed = -1, None, [], 0
+            self.ctx.slot, self.ctx.playing = 1, True
+            from NetUtils import NetworkItem
+            self.ctx.on_package("PrintJSON", {"type": "ItemSend", "receiving": 1, "item": NetworkItem(code, story, 1, 1)})
+            self.assertEqual((self.ctx.sent, self.ctx.own_finds), ([], set()))      # the item brings its own message
+            seen = []
+            for done in range(4):
+                self.put(server, self.key, items=done, text_put=1, text_got=0)
+                await self.ctx.look()
+                await self.ctx.look()       # the same item once more: no second message
+                self.assertEqual(bool(self.item_text(server)), done == 1)
+                seen += self.ctx.words
+                self.ctx.words = []
+            many = collectible.count
+            self.assertEqual(seen, [
+                (rules.COUNTER, f"~]~{thing} ~w~1 of {many} from EVE"), (mailbox.TEXT_SUBTITLE, f"~w~You found your ~]~{thing}~w~: 2 of {many}"),
+                (rules.COUNTER, f"~w~You found your ~_~{thing}~w~: 3 of {many}")])
+            self.assertEqual(rules.collected([code] * (many + 5), many + 4, "EVE"), f"~_~{thing} ~w~{many} of {many} from EVE")
+            self.assertEqual(rules.item_order(code, 0), rules.Order(names.COLLECT, catalogue.COLLECTIBLES.index(collectible), many))
+            self.assertEqual(rules.item_order(code, 0, repeated=True), rules.item_order(code, 0))       # an older save gets them again
+
+    async def test_a_lot_of_collectibles_share_a_message(self):
+        self.key = "many collectibles"
+        server = self.game()
+        thing = catalogue.COLLECTIBLES[0].item
+        self.enter(*[(thing, 5, 2, 1)] * 30)
+        texts = []
+        for done in range(30):
+            self.put(server, self.key, items=done)
+            await self.ctx.look()
+            texts.append(self.item_text(server))
+        self.assertEqual(texts, [""] * 29 + [f"~w~You received 30 items: ~]~{thing} x30"])
+        self.assertEqual(self.ctx.words, [])
 
     async def test_widescreen_follows_the_game(self):
         self.key = "wide"

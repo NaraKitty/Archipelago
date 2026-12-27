@@ -111,7 +111,7 @@ The four RC missions start in the Toyz vans. The off-road ones start in the park
 
 ### Hidden Packages
 
-Pick up what lies at this place. With Random Hidden Package Places that can be another kind of pickup.
+Pick up what lies at this place. It sends what this place holds; your own hidden packages are items.
 
 | Check | Island | Place (x, y) | Paid in the original |
 |---|---|---|---|
@@ -218,20 +218,20 @@ Pick up what lies at this place. With Random Hidden Package Places that can be a
 
 ### Hidden Package Milestones
 
-Find this many hidden packages.
+Have this many hidden packages. With Randomize Hidden Packages, the ones you receive count.
 
-| Check | Island |
-|---|---|
-| 10 Hidden Packages | Everywhere |
-| 20 Hidden Packages | Everywhere |
-| 30 Hidden Packages | Everywhere |
-| 40 Hidden Packages | Everywhere |
-| 50 Hidden Packages | Everywhere |
-| 60 Hidden Packages | Everywhere |
-| 70 Hidden Packages | Everywhere |
-| 80 Hidden Packages | Everywhere |
-| 90 Hidden Packages | Everywhere |
-| 100 Hidden Packages | Everywhere |
+| Check | Island | Paid in the original |
+|---|---|---|
+| 10 Hidden Packages | Everywhere | |
+| 20 Hidden Packages | Everywhere | |
+| 30 Hidden Packages | Everywhere | |
+| 40 Hidden Packages | Everywhere | |
+| 50 Hidden Packages | Everywhere | |
+| 60 Hidden Packages | Everywhere | |
+| 70 Hidden Packages | Everywhere | |
+| 80 Hidden Packages | Everywhere | |
+| 90 Hidden Packages | Everywhere | |
+| 100 Hidden Packages | Everywhere | $1,000,000 |
 
 ### Rampages
 
@@ -548,3 +548,4 @@ Buy it. The first purchase only sends the check, from the second one on you get 
 | Vehicles | Puts the vehicle beside you | Vehicle: Banshee, Vehicle: Cheetah, Vehicle: Infernus, Vehicle: Stinger, Vehicle: Patriot, Vehicle: Mr Whoopee, Vehicle: Bus, Vehicle: Rhino |
 | Traps | Work at once, for a while | Wanted Level Trap, Slow Motion Trap, Fast Forward Trap, Earthquake Trap, Burning Car Trap, Fog Trap, Rain Trap, Riot Trap |
 | Upgrades | What a side job gives for good in the original | Upgrade: Never Get Tired, Upgrade: Get Out Of Jail Free Card |
+| Collectibles | One more of them. Only the ones you receive count, see Randomize Hidden Packages | Hidden Package |

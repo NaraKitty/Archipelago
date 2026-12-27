@@ -42,6 +42,9 @@ script cannot: see pickups disappear, colour the HUD, talk to the client, end ri
 - The logic is small, because the whole map is open: a marker needs the markers before it and, with gates, its items.
   `tests/script_logic.py` plays seeds on the real patched script and compares it with the world's logic.
 - An item is one command in the mailbox. The save counts what it has received, so older saves and new games catch up.
+- Hidden packages are items too. The add-on keeps the game's own counter at the number of received ones: an item adds one, and a
+  package that is picked up at its place is taken back again and only leaves its check. Everything that hangs on the counter
+  (statistics, the script that hands out the rewards, the milestone checks) follows without a change of its own.
 
 ## Shops, vehicles and characters
 

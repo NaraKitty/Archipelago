@@ -81,6 +81,7 @@ struct mailbox {
 /* and this the add-on does itself */
 #define ITEM_RIOT 16    /* value: how many seconds everybody fights everybody */
 #define ITEM_UPGRADE 24 /* value: number in catalogue.UPGRADES; what a side job of the original gives for good */
+#define ITEM_COLLECT 25 /* value: number in catalogue.COLLECTIBLES, extra: how many there are. The game counts one more */
 
 /* How a location is found out: script variable `variable` is at least `least`. variable 0 = found by its place. */
 struct check {
@@ -151,4 +152,6 @@ struct look {
 #define OPTION_KEEP_WEAPONS 2     /* every weapon's model stays loaded, for people with other weapons */
 #define OPTION_AUTOSAVE 4         /* file 8 is written after every passed mission */
 #define OPTION_FIRST_BUY 8        /* the first purchase in a gun shop only sends the location */
+#define OPTION_NO_PRIZE 16        /* the money for all hidden packages together is somebody's item */
+#define OPTION_COLLECT 256        /* << number in catalogue.COLLECTIBLES: these are items, and what lies around does not count */
 #endif

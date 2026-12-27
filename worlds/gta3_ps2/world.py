@@ -10,11 +10,11 @@ from .settings import Gta3Settings
 
 # what decides which checks there are and what they need; Universal Tracker makes the world again from these
 LOGIC_OPTIONS = ("goal", "mission_gates", "starting_missions", "spare_progressive_missions", "randomize_hideout_rewards",
-                 "side_mission_checks", "hidden_package_checks", "package_milestone_checks", "rampage_checks",
+                 "side_mission_checks", "randomize_hidden_packages", "package_milestone_checks", "rampage_checks",
                  "stunt_checks", "import_checks", "side_job_checks", "randomize_job_rewards", "street_weapon_checks", "street_pickup_checks",
                  "gun_shop_checks")
 CHECK_OPTIONS = {
-    catalogue.SIDE_MISSION: "side_mission_checks", catalogue.PACKAGE: "hidden_package_checks",
+    catalogue.SIDE_MISSION: "side_mission_checks", catalogue.PACKAGE: "randomize_hidden_packages",
     catalogue.PACKAGE_REWARD: "package_milestone_checks", catalogue.RAMPAGE: "rampage_checks",
     catalogue.STUNT: "stunt_checks", catalogue.IMPORT: "import_checks", catalogue.SIDE_JOB: "side_job_checks",
     catalogue.STREET_WEAPON: "street_weapon_checks", catalogue.STREET_ITEM: "street_pickup_checks",
@@ -62,6 +62,7 @@ class Gta3World(World):
     ut_can_gen_without_yaml = True
     origin_region_name = "Liberty City"     # with the whole map open, everything outside the story can be reached at once
     mission_order: Dict[int, int]           # marker -> the mission that is played there
+    money_fits = True                       # False: there is no place left for a money item, so everything pays as always
 
     @staticmethod
     def interpret_slot_data(slot_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -112,6 +113,11 @@ class Gta3World(World):
     def checks(self) -> List[catalogue.Check]:
         return [c for c in catalogue.CHECKS if self.has_check(c)]
 
+    @cached_property
+    def collectibles(self) -> List[catalogue.Collectible]:
+        """What is an item in this game: only the received ones count, no matter how many places the player has been to."""
+        return [c for c in catalogue.COLLECTIBLES if getattr(self.options, CHECK_OPTIONS[c.category])]
+
     @property
     def shop_checks(self) -> List[str]:
         """The shops whose goods are checks. There the first purchase of each thing only sends the check."""
@@ -125,7 +131,7 @@ class Gta3World(World):
     @property
     def paid_categories(self) -> List[str]:
         """Categories whose money is in the item pool."""
-        if not self.options.randomize_money:
+        if not self.options.randomize_money or not self.money_fits:
             return []
         return [c for c in catalogue.CATEGORIES if any(x.category == c and x.reward for x in self.checks)]
 
@@ -142,7 +148,9 @@ class Gta3World(World):
         for check in self.checks:
             if check.category != catalogue.STORY:
                 spot = Gta3Location(player, check.name, self.location_name_to_id[check.name], city)
-                if check.needs_item:
+                if check.collects in [c.item for c in self.collectibles]:
+                    spot.access_rule = lambda state, item=check.collects, amount=check.amount: state.has(item, player, amount)
+                elif check.needs_item:
                     spot.access_rule = lambda state, item=check.needs_item: state.has(item, player)
                 elif check.after and (rule := self.marker_rule(gates, check.after)):
                     spot.access_rule = rule
@@ -186,6 +194,11 @@ class Gta3World(World):
             kind = ItemClassification.progression
         elif data.group == names.REWARDS:       # each one opens a single check
             kind = ItemClassification.progression_deprioritized_skip_balancing
+        elif data.group == names.COLLECTIBLES:
+            if any(c.collects == name for c in self.checks):    # enough of them open a check
+                kind = ItemClassification.progression_deprioritized_skip_balancing
+            elif not self.options.randomize_hideout_rewards:    # or bring a weapon to the hideouts
+                kind = ItemClassification.useful
         elif data.group == names.TRAPS:
             kind = ItemClassification.trap
         elif data.group == names.CASH and data.value >= 100000:
@@ -208,7 +221,11 @@ class Gta3World(World):
         pool = self.gate_items()
         if self.options.randomize_hideout_rewards:
             pool += names.HIDEOUT_ITEMS
-        free = len(self.multiworld.get_unfilled_locations(self.player)) - len(pool)
+        for collectible in self.collectibles:
+            pool += [collectible.item] * collectible.count
+        spots = self.multiworld.get_unfilled_locations(self.player)
+        junk = sum(s.name in self.options.exclude_locations.value for s in spots)       # nothing else may lie there
+        free = max(0, len(spots) - len(pool) - junk)
         if self.options.mission_gates == self.options.mission_gates.option_in_order:
             spare = min(self.options.spare_progressive_missions.value, free)
             pool += [names.PROGRESSIVE] * spare
@@ -222,7 +239,7 @@ class Gta3World(World):
         free -= len(goods)
         money = self.money_items(free * 2 // 3)
         pool += money
-        pool += [self.get_filler_item_name() for _ in range(free - len(money))]
+        pool += [self.get_filler_item_name() for _ in range(len(spots) - len(pool))]
         self.multiworld.itempool += [self.create_item(name) for name in pool]
 
     def goods(self, room: int) -> List[str]:
@@ -276,6 +293,7 @@ class Gta3World(World):
         paid = self.paid_categories
         sums = sorted(c.reward for c in self.checks if c.reward and c.category in paid)
         if not room:
+            self.money_fits = False
             return []
         while len(sums) > room:
             sums = sorted(sums[2:] + [sums[0] + sums[1]])

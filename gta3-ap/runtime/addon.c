@@ -71,6 +71,9 @@ struct pickup {
     u32 x, y, z;
 };
 #define PACKAGE 5   /* pickup type: hidden package */
+#define PACKAGES (*(volatile s32 *)0x00510430)  /* how many the player has; saved with the game */
+#define PACKAGE_PRIZE 1000000                   /* what the game pays for all of them */
+#define GARAGE_TEXT_END (*(volatile s32 *)0x00416F74) /* "Hidden Package 3 of 100" is shown until then */
 
 /* our own script variables: the order of the first STATE_FIELDS in patching/missions.py */
 #define ENTITY_MODEL 0x70
@@ -933,16 +936,28 @@ u32 shop_goods(u32 model) {
 
 /* ------------------------------------------------------------ locations */
 u32 pickup_update(struct pickup *p) {
-    u32 x = p->x, y = p->y, type = p->type, i, got;
-    s32 money = MONEY;
+    u32 x = p->x, y = p->y, type = p->type, i, got, ours = config.variables && own->seed == (s32)config.seed_mark;
+    s32 money = MONEY, packages = PACKAGES;
     const struct place *place = (const struct place *)config.place_table;
     shop_x = x;
     shop_y = y;
-    got = game_pickup(p);
-    if (!got || !config.variables || own->seed != (s32)config.seed_mark)
+    if (type == PACKAGE && ours && config.options & OPTION_COLLECT) {
+        PACKAGES = 0;               /* what lies here is no package, and never the last one */
+        got = game_pickup(p);
+        PACKAGES = packages;
+        if (got)
+            GARAGE_TEXT_END = 0;    /* the game says that it was one */
+    } else {
+        got = game_pickup(p);
+    }
+    if (!got || !ours)
         return got;
-    if (type == PACKAGE && config.options & OPTION_NO_PACKAGE_MONEY)
-        MONEY = money;
+    if (type == PACKAGE) {
+        if (config.options & OPTION_NO_PRIZE && MONEY - money >= PACKAGE_PRIZE)
+            MONEY -= PACKAGE_PRIZE;
+        if (config.options & OPTION_NO_PACKAGE_MONEY)
+            MONEY = money;
+    }
     for (i = 0; i < config.place_count; i++, place++) {
         if (place->x == x && place->y == y)
             VARIABLES[config.check_variables + ((place->check & 0xFFFF) >> 5)] |= 1 << (place->check & 31);
@@ -1039,6 +1054,15 @@ static void hand_out(void) {
     }
 }
 
+/* A collectible has come. The game's own counter goes up, and with it everything that hangs on it: rewards, statistics. */
+static void collect(s32 most) {
+    if (PACKAGES >= most)
+        return;
+    PACKAGES++;
+    if (PACKAGES == most && !(config.options & OPTION_NO_PRIZE))
+        MONEY += PACKAGE_PRIZE;
+}
+
 static void take_item(void) {
     u32 kind = box->item_kind, value = box->item_value, waits = 0;
     if (box->item_put != (u32)own->items + 1 || own->order)
@@ -1051,6 +1075,8 @@ static void take_item(void) {
         own->riot = TIMER + (s32)value * 1000;
     else if (kind == ITEM_HEALTH || kind == ITEM_ARMOUR)
         waits = !hold(kind);
+    else if (kind == ITEM_COLLECT)
+        collect((s32)box->item_extra);
     else if (kind)
         order(kind, value, box->item_extra);
     say(box->item_text);
